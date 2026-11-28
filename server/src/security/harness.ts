@@ -53,9 +53,11 @@ export async function createPlatform(options?: {
   clientOrigin?: string;
   loginLimit?: { limit: number; windowMs: number };
   resetLimit?: { limit: number; windowMs: number };
+  tickingClock?: boolean;
 }): Promise<Platform> {
   let clock = new Date("2026-08-01T12:00:00.000Z");
-  const now = () => clock;
+  let setAt = Date.now();
+  const now = () => (options?.tickingClock ? new Date(clock.getTime() + (Date.now() - setAt)) : clock);
   const users = createMemoryUserRepository();
   const cohorts = createMemoryCohortRepository();
   const mentorAssignments = createMemoryAssignmentRepository();
@@ -169,6 +171,7 @@ export async function createPlatform(options?: {
     now,
     setClock: (value) => {
       clock = value;
+      setAt = Date.now();
     },
     cohortId: cohort.id,
     admin,

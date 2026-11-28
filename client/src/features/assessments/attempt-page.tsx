@@ -1,6 +1,7 @@
 import type { AttemptDetail, AttemptQuestion, Role } from "@dhruva/shared";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import { BackLink } from "@/components/ui/back-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -164,10 +165,8 @@ export function AttemptPage() {
   return (
     <section className="space-y-6">
       <div>
-        <Link to={listPath(user?.role)} className="text-sm text-muted-foreground hover:underline">
-          Assessments
-        </Link>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">{attempt?.assessmentTitle ?? "Attempt"}</h1>
+        <BackLink to={listPath(user?.role)} label="Back to assessments" />
+        <h1 className="mt-4 text-4xl">{attempt?.assessmentTitle ?? "Attempt"}</h1>
         {attempt ? (
           <p className="mt-1 text-sm text-muted-foreground">
             {open ? `Time left ${countdown}. The server ends this attempt at ${new Date(attempt.expiresAt).toLocaleString()}.` : null}

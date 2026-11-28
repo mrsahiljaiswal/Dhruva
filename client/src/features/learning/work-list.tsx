@@ -41,7 +41,16 @@ export function WorkList({ studentId }: { studentId?: string }) {
     return <Spinner />;
   }
   if (rows.length === 0) {
-    return <EmptyState title="No assignments" description="Published work for this student will be listed here." />;
+    return (
+      <EmptyState
+        title="No assignments"
+        description={
+          studentId
+            ? "Published work for this student will be listed here."
+            : "When your mentor publishes work, it will show up here."
+        }
+      />
+    );
   }
 
   function href(id: string): string {
@@ -55,16 +64,16 @@ export function WorkList({ studentId }: { studentId?: string }) {
   return (
     <ul className="grid gap-3">
       {rows.map((row) => (
-        <li key={row.id} className="rounded-lg border bg-card px-4 py-3">
+        <li key={row.id} className="rounded-2xl border bg-card px-5 py-4 shadow-card">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <Link className="font-medium underline" to={href(row.id)}>
+              <Link className="font-semibold hover:text-primary" to={href(row.id)}>
                 {row.assignment.title}
               </Link>
               <p className="mt-1 text-sm text-muted-foreground">{row.assignment.description}</p>
               <p className="mt-2 text-sm">Due {formatDue(row.assignment.dueDate)}</p>
               {row.assignment.resourceId && !studentId ? (
-                <Link className="mt-2 inline-block text-sm underline" to={`/student/resources/${row.assignment.resourceId}`}>
+                <Link className="mt-2 inline-block text-sm font-medium text-primary hover:underline" to={`/student/resources/${row.assignment.resourceId}`}>
                   Open the reading
                 </Link>
               ) : null}

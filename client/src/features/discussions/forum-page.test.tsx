@@ -179,7 +179,8 @@ describe("forum and doubts", () => {
     expect(await screen.findByRole("link", { name: "Binary search" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Forum" })).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText("Title"), "Linked lists");
+    await user.click(screen.getByRole("button", { name: "Ask a question" }));
+    await user.type(await screen.findByLabelText("Title"), "Linked lists");
     await user.type(screen.getByLabelText("Question"), "Where does the next pointer go?");
     await user.selectOptions(screen.getByLabelText("Post category"), "DSA");
     await user.click(screen.getByRole("button", { name: "Post to the forum" }));
@@ -202,12 +203,14 @@ describe("forum and doubts", () => {
   });
 
   it("lets a mentor resolve and escalate", async () => {
+    const user = userEvent.setup();
     mockForum(person("MENTOR"));
     renderAt("/forum/post-1");
     expect(await screen.findByRole("button", { name: "Mark resolved" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Highlight" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Escalate" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Escalate to an administrator")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Escalate" }));
+    expect(await screen.findByLabelText("Escalate to an administrator")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send escalation" })).toBeInTheDocument();
   });
 
   it("asks a doubt from the reading", async () => {
@@ -215,10 +218,12 @@ describe("forum and doubts", () => {
     renderAt("/student/resources/resource-1");
     expect(await screen.findByRole("heading", { name: "Doubts" })).toBeInTheDocument();
     expect(await screen.findByText("No doubts on this reading yet.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to library" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ask a doubt" }));
     await user.type(screen.getByLabelText("Title"), "Index question");
     await user.type(screen.getByLabelText("Question"), "Does the first slot start at zero?");
     await user.type(screen.getByLabelText("Code snippet"), "values[0]");
-    await user.click(screen.getByRole("button", { name: "Ask a doubt" }));
+    await user.click(screen.getByRole("button", { name: "Post doubt" }));
     expect(await screen.findByRole("link", { name: "Index question" })).toBeInTheDocument();
   });
 });

@@ -26,8 +26,7 @@ function formError(errors: Record<string, unknown>): string | null {
   return null;
 }
 
-const selectClass =
-  "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+import { selectClass } from "@/components/ui/field";
 
 type Summary = Awaited<ReturnType<typeof listLearningPaths>>[number];
 
@@ -80,7 +79,7 @@ export function PathsPage() {
   return (
     <section className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Learning paths</h1>
+        <h1 className="text-4xl">Learning paths</h1>
         <p className="mt-1 max-w-xl text-sm text-muted-foreground">
           Day 1 is the cohort start date. Students see that day’s reading on their dashboard.
         </p>

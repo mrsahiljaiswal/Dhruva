@@ -62,7 +62,7 @@ export function ReportsPage() {
     <section className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Moderation queue</h1>
+          <h1 className="text-4xl">Moderation queue</h1>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
             Dismiss a report, hide the content, warn the person, or suspend the account. Suspending deactivates the account. Every decision is audited.
           </p>

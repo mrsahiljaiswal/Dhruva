@@ -1,15 +1,17 @@
 import type { AssessmentSummary, Question, QuestionType, Role } from "@dhruva/shared";
+import { ListPlus, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { selectClass } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PageHero, heroButton, heroGhostButton } from "@/components/ui/page-hero";
+import { EmptyState } from "@/components/states/empty-state";
 import { useAuth } from "@/features/auth/auth-context";
 import { ApiError, createAssessment, createQuestion, listAssessments, listQuestions, publishAssessment, startAttempt } from "./api";
-
-const selectClass =
-  "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function attemptPath(role: Role, id: string): string {
   if (role === "ADMIN") {
@@ -44,14 +46,15 @@ function StudentAssessments() {
 
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Assessments</h1>
-        <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-          The server keeps the time. You can start only while an assessment is open and you still have an attempt.
-        </p>
-      </div>
+      <PageHero
+        kicker="$ ./run-tests --timed"
+        title="Assessments"
+        description="The clock belongs to the server. Start while a quiz is open and you still have an attempt."
+      />
       {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
-      {rows.length === 0 ? <p className="text-sm text-muted-foreground">No assessments yet.</p> : null}
+      {rows.length === 0 ? (
+        <EmptyState title="No assessments yet" description="When your mentor or an administrator opens a quiz for you, it will show up here." />
+      ) : null}
       {rows.map((row) => {
         const now = Date.now();
         const open = now >= new Date(row.availableFrom).getTime() && now <= new Date(row.availableUntil).getTime();
@@ -122,6 +125,7 @@ function StaffAssessments() {
   const [studentIds, setStudentIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<"question" | "assessment" | null>(null);
 
   function reload() {
     void listAssessments().then(setRows).catch(() => setRows([]));
@@ -140,22 +144,38 @@ function StaffAssessments() {
   }, [canAuthor, isAdmin, listCohorts, listMentorStudents, user]);
 
   return (
-    <section className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Assessments</h1>
-        <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-          Questions live in the bank. An administrator publishes an assessment to a target. Correct answers stay on the server until the release time.
-        </p>
-      </div>
-      {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
-      {notice ? <p className="text-sm text-muted-foreground">{notice}</p> : null}
+    <section className="space-y-6">
+      <PageHero
+        kicker="$ pytest --quiz"
+        title="Assessments"
+        description="Questions live in the bank. An administrator publishes an assessment to a target. Correct answers stay on the server until the release time."
+        actions={
+          canAuthor ? (
+            <>
+              <Button type="button" variant="outline" className={heroGhostButton} onClick={() => setDialog("question")}>
+                <ListPlus className="h-4 w-4" aria-hidden />
+                Add question
+              </Button>
+              <Button type="button" className={heroButton} onClick={() => setDialog("assessment")}>
+                <Plus className="h-4 w-4" aria-hidden />
+                New assessment
+              </Button>
+            </>
+          ) : null
+        }
+      />
+      {error && dialog === null ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
+      {notice ? (
+        <p className="animate-rise rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">{notice}</p>
+      ) : null}
       {canAuthor ? (
-        <Card className="shadow-sm">
-          <CardHeader>
-            <CardTitle>Add question</CardTitle>
-            <CardDescription>Editing a question does not change an attempt that already started.</CardDescription>
-          </CardHeader>
-          <CardContent>
+        <Dialog open={dialog === "question"} onOpenChange={(open) => setDialog(open ? "question" : null)}>
+          <DialogContent className="max-w-xl">
+            <DialogHeader>
+              <p className="font-mono text-xs text-primary">bank.push(question)</p>
+              <DialogTitle>Add question</DialogTitle>
+              <p className="text-sm text-muted-foreground">Editing a question does not change an attempt that already started.</p>
+            </DialogHeader>
             <form
               className="grid gap-3"
               onSubmit={(event) => {
@@ -183,9 +203,10 @@ function StaffAssessments() {
                     : [],
                 })
                   .then((created) => {
-                    setNotice(`Added “${created.prompt}”.`);
+                    setNotice(`Added “${created.prompt}” to the question bank.`);
                     setPrompt("");
                     setError(null);
+                    setDialog(null);
                     reload();
                   })
                   .catch((caught: unknown) => setError(caught instanceof ApiError ? caught.message : "Could not add the question."));
@@ -233,23 +254,23 @@ function StaffAssessments() {
                   <Input value={language} onChange={(event) => setLanguage(event.target.value)} />
                 </label>
               ) : null}
-              <Button type="submit">Add question</Button>
+              {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="ghost" onClick={() => setDialog(null)}>Cancel</Button>
+                <Button type="submit">Add question</Button>
+              </div>
             </form>
-            {questions.length > 0 ? (
-              <ul className="mt-4 space-y-1 text-sm">
-                {questions.map((question) => <li key={question.id}>{question.prompt}</li>)}
-              </ul>
-            ) : null}
-          </CardContent>
-        </Card>
+          </DialogContent>
+        </Dialog>
       ) : null}
       {canAuthor ? (
-        <Card className="shadow-sm">
-          <CardHeader>
-            <CardTitle>New assessment</CardTitle>
-            <CardDescription>Publishing is limited to an administrator.</CardDescription>
-          </CardHeader>
-          <CardContent>
+        <Dialog open={dialog === "assessment"} onOpenChange={(open) => setDialog(open ? "assessment" : null)}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <p className="font-mono text-xs text-primary">new Quiz()</p>
+              <DialogTitle>New assessment</DialogTitle>
+              <p className="text-sm text-muted-foreground">Publishing is limited to an administrator.</p>
+            </DialogHeader>
             <form
               className="grid gap-3"
               onSubmit={(event) => {
@@ -274,6 +295,7 @@ function StaffAssessments() {
                     setTitle("");
                     setSelected([]);
                     setError(null);
+                    setDialog(null);
                     reload();
                   })
                   .catch((caught: unknown) => setError(caught instanceof ApiError ? caught.message : "Could not save the assessment."));
@@ -329,12 +351,52 @@ function StaffAssessments() {
                   </label>
                 ))}
               </fieldset>
-              <Button type="submit">Save assessment</Button>
+              {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="ghost" onClick={() => setDialog(null)}>Cancel</Button>
+                <Button type="submit">Save assessment</Button>
+              </div>
             </form>
-          </CardContent>
-        </Card>
+          </DialogContent>
+        </Dialog>
       ) : null}
-      <div className="space-y-3">
+      {canAuthor && questions.length > 0 ? (
+        <div className="rounded-2xl border bg-card p-5 shadow-card">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl">Question bank</h2>
+            <span className="font-mono text-xs text-muted-foreground">{questions.length} question{questions.length === 1 ? "" : "s"}</span>
+          </div>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {questions.map((question) => (
+              <li key={question.id} className="flex items-start gap-2 rounded-xl bg-muted/60 px-3 py-2 text-sm">
+                <span className="mt-0.5 rounded-md bg-primary/10 px-1.5 font-mono text-[10px] uppercase text-primary">
+                  {question.type.replace("_", " ").toLowerCase()}
+                </span>
+                <span className="min-w-0 flex-1">{question.prompt}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {rows.length === 0 ? (
+        <EmptyState
+          title="No assessments yet"
+          description={
+            canAuthor
+              ? "Add a few questions to the bank, then bundle them into an assessment."
+              : "When an administrator publishes a quiz to your students, their attempts show up here for review."
+          }
+          action={
+            canAuthor ? (
+              <Button type="button" onClick={() => setDialog(questions.length === 0 ? "question" : "assessment")}>
+                <Plus className="h-4 w-4" aria-hidden />
+                {questions.length === 0 ? "Add your first question" : "New assessment"}
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : null}
+      <div className="grid gap-4 md:grid-cols-2">
         {rows.map((row) => (
           <Card key={row.id} className="shadow-sm">
             <CardHeader>

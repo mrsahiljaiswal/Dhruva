@@ -1,12 +1,20 @@
 import type { DiscussionComment, DiscussionThread, ReportTarget, Role } from "@dhruva/shared";
-import { useEffect, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { CheckCircle2, Flag, Lightbulb, MoreHorizontal, Reply, ShieldAlert, Sparkles, ThumbsUp, UserX, X } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useParams } from "react-router-dom";
 import { ErrorState } from "@/components/states/error-state";
 import { Spinner } from "@/components/states/spinner";
+import { Avatar } from "@/components/ui/avatar";
+import { BackLink } from "@/components/ui/back-link";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { toast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/auth-context";
 import { MarkdownBody } from "@/features/resources/markdown-body";
 import { libraryBase } from "@/features/resources/labels";
+import { timeAgo } from "@/lib/time";
+import { cn } from "@/lib/utils";
 import {
   ApiError,
   acceptAnswer,
@@ -18,11 +26,15 @@ import {
   reportContent,
   resolveThread,
 } from "./api";
+import { StatusPill } from "./forum-page";
 import { CATEGORY_LABELS, areaClass } from "./labels";
 
 function canModerate(role: Role | undefined): boolean {
   return role === "MENTOR" || role === "ADMIN";
 }
+
+const chip =
+  "inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-60";
 
 export function ThreadPage() {
   const { postId = "" } = useParams();
@@ -31,16 +43,18 @@ export function ThreadPage() {
   const [error, setError] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
   const [reply, setReply] = useState("");
-  const [replyTo, setReplyTo] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<DiscussionComment | null>(null);
+  const [escalating, setEscalating] = useState(false);
   const [reason, setReason] = useState("");
-  const [notice, setNotice] = useState<string | null>(null);
-  const [reportTarget, setReportTarget] = useState<{ type: ReportTarget; id: string } | null>(null);
+  const [reportTarget, setReportTarget] = useState<{ type: ReportTarget; id: string; label: string } | null>(null);
   const [reportReason, setReportReason] = useState("");
+  const [posting, setPosting] = useState(false);
+  const replyRef = useRef<HTMLTextAreaElement>(null);
 
   function load() {
     setError(null);
     setDenied(false);
-    void getThread(postId)
+    return getThread(postId)
       .then(setThread)
       .catch((caught: unknown) => {
         if (caught instanceof ApiError && caught.status === 403) {
@@ -53,19 +67,20 @@ export function ThreadPage() {
 
   useEffect(() => {
     setThread(null);
-    load();
+    void load();
     // The post id is the only input. load closes over the latest helpers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [postId]);
 
-  async function run(action: () => Promise<void>) {
-    setNotice(null);
-    setError(null);
+  async function run(action: () => Promise<void>, success?: string) {
     try {
       await action();
-      load();
+      await load();
+      if (success) {
+        toast.success(success);
+      }
     } catch (caught: unknown) {
-      setError(caught instanceof Error ? caught.message : "That could not be saved.");
+      toast.error(caught instanceof Error ? caught.message : "That could not be saved.");
     }
   }
 
@@ -85,200 +100,310 @@ export function ThreadPage() {
   const topLevel = opened.comments.filter((comment) => !comment.parentCommentId);
   const repliesTo = (id: string) => opened.comments.filter((comment) => comment.parentCommentId === id);
 
-  const commentBlock = (comment: DiscussionComment, nested: boolean) => {
-    return (
-      <li key={comment.id} className={nested ? "ml-6 border-l pl-4" : "space-y-3"}>
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">
-            {comment.authorName}
-            {comment.accepted ? " · Accepted answer" : ""}
-          </p>
+  const commentBlock = (comment: DiscussionComment, nested: boolean) => (
+    <li key={comment.id} className={cn("animate-rise", nested ? "ml-6 border-l-2 border-primary/15 pl-4 sm:ml-12" : "space-y-3")}>
+      <div
+        className={cn(
+          "rounded-2xl border bg-card p-4 shadow-card",
+          comment.accepted && "border-emerald-300 bg-emerald-50/50 ring-1 ring-emerald-200",
+        )}
+      >
+        <div className="flex items-center gap-3">
+          <Avatar name={comment.authorName} />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">{comment.authorName}</p>
+            <p className="text-xs text-muted-foreground">{timeAgo(comment.createdAt)}</p>
+          </div>
+          {comment.accepted ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+              Accepted answer
+            </span>
+          ) : null}
+        </div>
+        <div className="mt-3 pl-12">
           <MarkdownBody source={comment.body} />
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => void run(() => react("COMMENT", comment.id, "HELPFUL"))}>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            <button type="button" className={chip} onClick={() => void run(() => react("COMMENT", comment.id, "HELPFUL"))}>
+              <Lightbulb className="h-3.5 w-3.5" aria-hidden />
               Helpful{comment.helpfulCount > 0 ? ` ${comment.helpfulCount}` : ""}
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => void run(() => react("COMMENT", comment.id, "LIKE"))}>
+            </button>
+            <button type="button" className={chip} onClick={() => void run(() => react("COMMENT", comment.id, "LIKE"))}>
+              <ThumbsUp className="h-3.5 w-3.5" aria-hidden />
               Like{comment.likeCount > 0 ? ` ${comment.likeCount}` : ""}
-            </Button>
-            {canAccept ? (
-              <Button type="button" variant="outline" size="sm" onClick={() => void run(() => acceptAnswer(opened.id, comment.id))}>
+            </button>
+            {canAccept && !comment.accepted ? (
+              <button
+                type="button"
+                className={cn(chip, "hover:border-emerald-400 hover:text-emerald-700")}
+                onClick={() => void run(() => acceptAnswer(opened.id, comment.id), "Marked as the accepted answer.")}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
                 Accept
-              </Button>
+              </button>
             ) : null}
             {!nested ? (
-              <Button type="button" variant="outline" size="sm" onClick={() => setReplyTo(comment.id)}>
+              <button
+                type="button"
+                className={chip}
+                onClick={() => {
+                  setReplyTo(comment);
+                  replyRef.current?.focus();
+                  replyRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+              >
+                <Reply className="h-3.5 w-3.5" aria-hidden />
                 Reply
-              </Button>
+              </button>
             ) : null}
-            <Button
+            <button
               type="button"
-              variant="outline"
-              size="sm"
+              className={cn(chip, "hover:border-rose-300 hover:text-rose-700")}
               onClick={() => {
-                setReportTarget({ type: "COMMENT", id: comment.id });
+                setReportTarget({ type: "COMMENT", id: comment.id, label: "this reply" });
                 setReportReason("");
               }}
             >
+              <Flag className="h-3.5 w-3.5" aria-hidden />
               Report
-            </Button>
+            </button>
           </div>
         </div>
-        {repliesTo(comment.id).length > 0 ? <ul className="space-y-4">{repliesTo(comment.id).map((reply) => commentBlock(reply, true))}</ul> : null}
-      </li>
-    );
-  };
+      </div>
+      {repliesTo(comment.id).length > 0 ? <ul className="mt-3 space-y-3">{repliesTo(comment.id).map((child) => commentBlock(child, true))}</ul> : null}
+    </li>
+  );
 
   return (
-    <article className="mx-auto max-w-2xl space-y-8">
-      <header className="space-y-3">
-        <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
-          <Link to="/forum" className="hover:text-foreground">
-            Forum
-          </Link>
-          {thread.resourceId ? (
-            <Link to={`${libraryBase(user.role)}/${thread.resourceId}`} className="hover:text-foreground">
-              Reading
-            </Link>
-          ) : null}
-        </div>
-        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-          {thread.category ? CATEGORY_LABELS[thread.category] : "Resource doubt"} · {thread.authorName}
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight">{thread.title}</h1>
-        <p className="text-sm text-muted-foreground">
-          {thread.status === "RESOLVED" ? "Resolved" : "Open"}
-          {thread.highlighted ? " · Highlighted" : ""}
-        </p>
-      </header>
-
-      <MarkdownBody source={thread.body} />
-      {thread.codeSnippet ? (
-        <pre className="overflow-x-auto whitespace-pre-wrap rounded-md bg-muted p-3 font-mono text-xs">{thread.codeSnippet}</pre>
-      ) : null}
-
-      {error ? (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      ) : null}
-      {notice ? <p className="text-sm text-muted-foreground">{notice}</p> : null}
-
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={() => void run(() => react("POST", thread.id, "HELPFUL"))}>
-          Helpful{thread.helpfulCount > 0 ? ` ${thread.helpfulCount}` : ""}
-        </Button>
-        <Button type="button" variant="outline" size="sm" onClick={() => void run(() => react("POST", thread.id, "LIKE"))}>
-          Like{thread.likeCount > 0 ? ` ${thread.likeCount}` : ""}
-        </Button>
-        {moderate ? (
-          <>
-            <Button type="button" variant="outline" size="sm" onClick={() => void run(() => resolveThread(thread.id))} disabled={thread.status === "RESOLVED"}>
-              {thread.status === "RESOLVED" ? "Resolved" : "Mark resolved"}
-            </Button>
-            <Button type="button" variant="outline" size="sm" aria-pressed={thread.highlighted} onClick={() => void run(() => highlightThread(thread.id))}>
-              {thread.highlighted ? "Highlighted" : "Highlight"}
-            </Button>
-          </>
-        ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setReportTarget({ type: "POST", id: thread.id });
-            setReportReason("");
-          }}
-        >
-          Report
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setReportTarget({ type: "USER", id: thread.authorId });
-            setReportReason("");
-          }}
-        >
-          Report author
-        </Button>
+    <article className="mx-auto max-w-3xl space-y-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <BackLink to="/forum" label="Back to forum" />
+        {thread.resourceId ? <BackLink to={`${libraryBase(user.role)}/${thread.resourceId}`} label="Back to the reading" /> : null}
       </div>
 
-      {reportTarget ? (
-        <form
-          className="space-y-2"
-          onSubmit={(event: FormEvent) => {
-            event.preventDefault();
-            const target = reportTarget;
-            void run(async () => {
-              await reportContent(target.type, target.id, reportReason);
-              setReportTarget(null);
-              setReportReason("");
-              setNotice("The report was filed.");
-            });
-          }}
-        >
-          <label className="block space-y-1 text-sm">
-            Why are you reporting this?
-            <textarea className={areaClass} value={reportReason} onChange={(event) => setReportReason(event.target.value)} required />
-          </label>
-          <Button type="submit">File report</Button>
-        </form>
-      ) : null}
+      <section className="rounded-3xl border bg-card p-6 shadow-card sm:p-8">
+        <div className="flex items-start gap-4">
+          <Avatar name={thread.authorName} className="h-11 w-11 text-sm" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span className="font-semibold text-foreground/80">{thread.authorName}</span>
+              <span>·</span>
+              <span>{timeAgo(thread.createdAt)}</span>
+              <span className="rounded-full bg-secondary px-2 py-0.5 font-medium text-secondary-foreground">
+                {thread.category ? CATEGORY_LABELS[thread.category] : "Resource doubt"}
+              </span>
+              <StatusPill post={thread} />
+              {thread.highlighted ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
+                  <Sparkles className="h-3 w-3" aria-hidden />
+                  Highlighted
+                </span>
+              ) : null}
+            </div>
+            <h1 className="mt-2 text-3xl sm:text-4xl">{thread.title}</h1>
+          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="ghost" size="icon" aria-label="More actions">
+                <MoreHorizontal className="h-5 w-5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onSelect={() => {
+                  setReportTarget({ type: "POST", id: thread.id, label: "this question" });
+                  setReportReason("");
+                }}
+              >
+                <Flag aria-hidden />
+                Report
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
+                  setReportTarget({ type: "USER", id: thread.authorId, label: thread.authorName });
+                  setReportReason("");
+                }}
+              >
+                <UserX aria-hidden />
+                Report author
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
 
-      {moderate ? (
+        <div className="mt-5 space-y-4">
+          <MarkdownBody source={thread.body} />
+          {thread.codeSnippet ? (
+            <div className="overflow-hidden rounded-2xl border border-white/10 bg-[hsl(250_45%_10%)]">
+              <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-rose-400/80" />
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-300/80" />
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
+                <span className="ml-2 font-mono text-[11px] text-white/45">snippet</span>
+              </div>
+              <pre className="overflow-x-auto whitespace-pre-wrap p-4 font-mono text-[13px] leading-6 text-emerald-200">{thread.codeSnippet}</pre>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="mt-5 flex flex-wrap gap-2 border-t pt-4">
+          <button type="button" className={chip} onClick={() => void run(() => react("POST", thread.id, "HELPFUL"))}>
+            <Lightbulb className="h-3.5 w-3.5" aria-hidden />
+            Helpful{thread.helpfulCount > 0 ? ` ${thread.helpfulCount}` : ""}
+          </button>
+          <button type="button" className={chip} onClick={() => void run(() => react("POST", thread.id, "LIKE"))}>
+            <ThumbsUp className="h-3.5 w-3.5" aria-hidden />
+            Like{thread.likeCount > 0 ? ` ${thread.likeCount}` : ""}
+          </button>
+          {moderate ? (
+            <>
+              <button
+                type="button"
+                className={chip}
+                onClick={() => void run(() => resolveThread(thread.id), "Marked as resolved.")}
+                disabled={thread.status === "RESOLVED"}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                {thread.status === "RESOLVED" ? "Resolved" : "Mark resolved"}
+              </button>
+              <button
+                type="button"
+                className={chip}
+                aria-pressed={thread.highlighted}
+                onClick={() => void run(() => highlightThread(thread.id))}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                {thread.highlighted ? "Highlighted" : "Highlight"}
+              </button>
+              <button type="button" className={cn(chip, "hover:border-rose-300 hover:text-rose-700")} onClick={() => setEscalating(true)}>
+                <ShieldAlert className="h-3.5 w-3.5" aria-hidden />
+                Escalate
+              </button>
+            </>
+          ) : null}
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-2xl">
+          Replies <span className="font-sans text-base font-medium text-muted-foreground">({opened.comments.length})</span>
+        </h2>
+        {topLevel.length === 0 ? (
+          <p className="rounded-2xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+            No replies yet. Be the first to help.
+          </p>
+        ) : null}
+        <ul className="space-y-4">{topLevel.map((comment) => commentBlock(comment, false))}</ul>
+
         <form
-          className="space-y-2"
+          className="sticky bottom-4 rounded-2xl border bg-card/95 p-4 shadow-[0_20px_50px_-25px_hsl(250_40%_20%/0.5)] backdrop-blur"
           onSubmit={(event) => {
             event.preventDefault();
-            void run(async () => {
-              await escalateThread(thread.id, reason);
-              setReason("");
-              setNotice("The escalation was filed for an administrator.");
-            });
-          }}
-        >
-          <label className="block space-y-1 text-sm">
-            Escalate to an administrator
-            <textarea className={areaClass} value={reason} onChange={(event) => setReason(event.target.value)} required />
-          </label>
-          <Button type="submit" variant="outline">
-            Escalate
-          </Button>
-        </form>
-      ) : null}
-
-      <section className="space-y-4 border-t pt-6">
-        <h2 className="text-lg font-semibold">Replies</h2>
-        {topLevel.length === 0 ? <p className="text-sm text-muted-foreground">No replies yet.</p> : null}
-        <ul className="space-y-6">{topLevel.map((comment) => commentBlock(comment, false))}</ul>
-        <form
-          className="space-y-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const parent = replyTo;
+            const parent = replyTo?.id ?? null;
+            setPosting(true);
             void run(async () => {
               await createComment(thread.id, reply, parent);
               setReply("");
               setReplyTo(null);
-            });
+            }, "Reply posted.").finally(() => setPosting(false));
           }}
         >
-          <label className="block space-y-1 text-sm">
-            {replyTo ? "Reply one level down" : "Reply"}
-            <textarea className={areaClass} value={reply} onChange={(event) => setReply(event.target.value)} required />
-          </label>
-          <div className="flex gap-2">
-            <Button type="submit">Post reply</Button>
-            {replyTo ? (
-              <Button type="button" variant="outline" onClick={() => setReplyTo(null)}>
+          {replyTo ? (
+            <div className="mb-2 flex items-center gap-2 text-xs">
+              <span className="rounded-full bg-primary/10 px-2.5 py-1 font-semibold text-primary">Replying to {replyTo.authorName}</span>
+              <button type="button" className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground" onClick={() => setReplyTo(null)}>
+                <X className="h-3 w-3" aria-hidden />
                 Reply to the post
-              </Button>
-            ) : null}
+              </button>
+            </div>
+          ) : null}
+          <div className="flex items-start gap-3">
+            <Avatar name={user.name} className="mt-1 hidden sm:grid" />
+            <label className="flex-1 text-sm">
+              <span className="sr-only">{replyTo ? "Reply one level down" : "Reply"}</span>
+              <textarea
+                ref={replyRef}
+                className={cn(areaClass, "min-h-20")}
+                value={reply}
+                placeholder="Share what worked for you, or ask a follow-up…"
+                onChange={(event) => setReply(event.target.value)}
+                required
+              />
+            </label>
+          </div>
+          <div className="mt-2 flex justify-end">
+            <Button type="submit" disabled={posting || !reply.trim()}>
+              Post reply
+            </Button>
           </div>
         </form>
       </section>
+
+      <Dialog open={Boolean(reportTarget)} onOpenChange={(value) => (!value ? setReportTarget(null) : undefined)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Report {reportTarget?.label}</DialogTitle>
+            <p className="text-sm text-muted-foreground">An administrator reviews every report.</p>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(event: FormEvent) => {
+              event.preventDefault();
+              const target = reportTarget;
+              if (!target) return;
+              void run(async () => {
+                await reportContent(target.type, target.id, reportReason);
+                setReportTarget(null);
+                setReportReason("");
+              }, "The report was filed.");
+            }}
+          >
+            <label className="block space-y-1.5 text-sm font-medium">
+              Why are you reporting this?
+              <textarea className={areaClass} value={reportReason} onChange={(event) => setReportReason(event.target.value)} required />
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setReportTarget(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="destructive">
+                File report
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={escalating} onOpenChange={setEscalating}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Escalate this thread</DialogTitle>
+            <p className="text-sm text-muted-foreground">An administrator will pick it up from the moderation queue.</p>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void run(async () => {
+                await escalateThread(thread.id, reason);
+                setReason("");
+                setEscalating(false);
+              }, "The escalation was filed for an administrator.");
+            }}
+          >
+            <label className="block space-y-1.5 text-sm font-medium">
+              Escalate to an administrator
+              <textarea className={areaClass} value={reason} onChange={(event) => setReason(event.target.value)} required />
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setEscalating(false)}>
+                Cancel
+              </Button>
+              <Button type="submit">Send escalation</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </article>
   );
 }

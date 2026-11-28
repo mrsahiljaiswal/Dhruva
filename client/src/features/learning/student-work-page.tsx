@@ -7,8 +7,10 @@ export function StudentWorkPage({ own = false }: { own?: boolean }) {
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{own ? "Your assignments" : "Student assignments"}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Overdue is shown from the due date. It is not stored on the assignment.</p>
+        <h1 className="text-4xl">{own ? "Your assignments" : "Student assignments"}</h1>
+        <p className="mt-2 max-w-xl text-sm text-muted-foreground">
+          {own ? "Open a piece of work, finish it, and send it to your mentor." : "Overdue is shown from the due date. It is not stored on the assignment."}
+        </p>
       </div>
       <WorkList studentId={studentId} />
     </section>

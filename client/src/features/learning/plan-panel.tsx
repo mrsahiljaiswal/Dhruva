@@ -1,4 +1,5 @@
 import type { DailyPlan } from "@dhruva/shared";
+import { BookOpenText, Code2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ErrorState } from "@/components/states/error-state";
@@ -9,6 +10,16 @@ import { ApiError, getMyPlan } from "./api";
 
 function formatDue(value: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+}
+
+function formatDay(value: string): string {
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) {
+    return value;
+  }
+  return new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" }).format(
+    new Date(year, month - 1, day),
+  );
 }
 
 export function PlanPanel() {
@@ -43,8 +54,9 @@ export function PlanPanel() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm text-muted-foreground">{plan.date}</p>
-        <h2 className="text-lg font-semibold">
+        <p className="font-mono text-xs text-primary">{"plan.today()"}</p>
+        <p className="text-sm text-muted-foreground">{formatDay(plan.date)}</p>
+        <h2 className="text-2xl">
           {plan.path ? `${plan.path.title} · ${plan.path.dayTitle}` : "No scheduled day"}
         </h2>
         {plan.dayNumber ? <p className="text-sm text-muted-foreground">Day {plan.dayNumber} of the program</p> : null}
@@ -53,23 +65,28 @@ export function PlanPanel() {
       {plan.items.length > 0 ? (
         <ul className="grid gap-3">
           {plan.items.map((item) => (
-            <li key={`${item.source}-${item.kind}-${item.refId}`} className="rounded-lg border bg-card px-4 py-3">
+            <li key={`${item.source}-${item.kind}-${item.refId}`} className="rounded-2xl border bg-card px-5 py-4 shadow-card">
               <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-start gap-4">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                  {item.kind === "RESOURCE" ? <BookOpenText className="h-5 w-5" aria-hidden /> : <Code2 className="h-5 w-5" aria-hidden />}
+                </span>
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">
                     {item.source === "INDIVIDUAL" ? "Assigned to you" : item.kind === "RESOURCE" ? "Reading" : "Assignment"}
                   </p>
                   {item.kind === "RESOURCE" && item.title ? (
-                    <Link className="font-medium underline" to={`/student/resources/${item.refId}`}>
+                    <Link className="mt-1 inline-block font-semibold text-foreground hover:text-primary" to={`/student/resources/${item.refId}`}>
                       {item.title}
                     </Link>
                   ) : item.kind === "ASSIGNMENT" && item.recipientId ? (
-                    <Link className="font-medium underline" to={`/student/assignments/${item.recipientId}`}>
+                    <Link className="mt-1 inline-block font-semibold text-foreground hover:text-primary" to={`/student/assignments/${item.recipientId}`}>
                       {item.title ?? "Assignment"}
                     </Link>
                   ) : (
-                    <p className="font-medium">{item.title ?? "Untitled"}</p>
+                    <p className="mt-1 font-semibold">{item.title ?? "Untitled"}</p>
                   )}
+                </div>
                 </div>
                 <div className="flex gap-2">
                   {item.required ? <Badge>Required</Badge> : null}
