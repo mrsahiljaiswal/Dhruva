@@ -12,10 +12,14 @@
     "dev:server": "npm run dev -w server",
     "dev:client": "npm run dev -w client",
     "build": "npm run build -w @dhruva/shared && npm run build -w client && npm run build -w server",
-    "test": "npm run build -w @dhruva/shared && npm run test -w server && npm run test -w client",
+    "test": "npm run test:unit && npm run test:api",
+    "test:unit": "npm run build -w @dhruva/shared && npm run test:unit -w server && npm run test -w client",
+    "test:api": "npm run build -w @dhruva/shared && npm run test:api -w server",
+    "test:e2e": "npm run build && playwright test -c e2e/playwright.config.ts",
     "typecheck": "npm run build -w @dhruva/shared && npm run typecheck -w server && npm run typecheck -w client"
   },
   "devDependencies": {
+    "@playwright/test": "^1.58.2",
     "concurrently": "^9.2.1"
   },
   "engines": {
