@@ -1,4 +1,5 @@
 import type { StudentProgressView, SupportIndicator } from "@dhruva/shared";
+import { Bug, FileCode2, GitCommitHorizontal, Loader } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ErrorState } from "@/components/states/error-state";
 import { Spinner } from "@/components/states/spinner";
@@ -46,58 +47,66 @@ export function ProgressPanel() {
     return <Spinner />;
   }
 
+  const stats = [
+    ["Assigned", progress.assignedCount, "bg-primary/10 text-primary", FileCode2],
+    ["Completed", progress.completedCount, "bg-emerald-50 text-emerald-700", GitCommitHorizontal],
+    ["Pending", progress.pendingCount, "bg-amber-50 text-amber-800", Loader],
+    ["Overdue", progress.overdueCount, "bg-rose-50 text-rose-700", Bug],
+  ] as const;
+
   return (
     <section className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold tracking-tight">Progress</h2>
+        <p className="font-mono text-xs text-primary">{"progress.status()"}</p>
+        <h2 className="text-2xl">Progress</h2>
         <p className="text-sm text-muted-foreground">Assignment completion and assessment scores are tracked separately.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-4">
-        {[
-          ["Assigned", progress.assignedCount],
-          ["Completed", progress.completedCount],
-          ["Pending", progress.pendingCount],
-          ["Overdue", progress.overdueCount],
-        ].map(([label, value]) => (
-          <Card key={String(label)} className="shadow-sm">
+        {stats.map(([label, value, tone, Icon]) => (
+          <Card key={label} className="transition-transform hover:-translate-y-0.5">
             <CardHeader className="pb-2">
-              <CardDescription>{label}</CardDescription>
-              <CardTitle className="text-3xl">{value}</CardTitle>
+              <div className="flex items-center justify-between">
+                <CardDescription>{label}</CardDescription>
+                <span className={`grid h-8 w-8 place-items-center rounded-lg ${tone}`}>
+                  <Icon className="h-4 w-4" aria-hidden />
+                </span>
+              </div>
+              <CardTitle className="text-4xl">{value}</CardTitle>
             </CardHeader>
           </Card>
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Card className="shadow-sm">
+        <Card>
           <CardHeader className="pb-2">
             <CardDescription>Assignment completion</CardDescription>
-            <CardTitle className="text-3xl">{count(progress.completionPct, "%")}</CardTitle>
+            <CardTitle className="text-4xl">{count(progress.completionPct, "%")}</CardTitle>
           </CardHeader>
         </Card>
-        <Card className="shadow-sm">
+        <Card>
           <CardHeader className="pb-2">
             <CardDescription>Assessment average</CardDescription>
-            <CardTitle className="text-3xl">{count(progress.averageScore, "%")}</CardTitle>
+            <CardTitle className="text-4xl">{count(progress.averageScore, "%")}</CardTitle>
           </CardHeader>
         </Card>
-        <Card className="shadow-sm">
+        <Card>
           <CardHeader className="pb-2">
             <CardDescription>Active days this week</CardDescription>
-            <CardTitle className="text-3xl">{progress.weeklyActiveDays}</CardTitle>
+            <CardTitle className="text-4xl">{progress.weeklyActiveDays}</CardTitle>
           </CardHeader>
-          <CardContent className="flex gap-1 pb-4">
+          <CardContent className="flex gap-1.5 pb-5">
             {progress.week.map((day) => (
               <span
                 key={day.date}
                 title={day.date}
-                className={day.active ? "h-2 flex-1 rounded-full bg-primary" : "h-2 flex-1 rounded-full bg-muted"}
+                className={day.active ? "h-2.5 flex-1 rounded-full bg-primary" : "h-2.5 flex-1 rounded-full bg-muted"}
               />
             ))}
           </CardContent>
         </Card>
       </div>
       {progress.topicScores.length > 0 ? (
-        <Card className="shadow-sm">
+        <Card>
           <CardHeader>
             <CardTitle>Topics</CardTitle>
           </CardHeader>
@@ -114,7 +123,7 @@ export function ProgressPanel() {
           </CardContent>
         </Card>
       ) : null}
-      <Card className="shadow-sm">
+      <Card>
         <CardHeader>
           <CardTitle>Recent feedback</CardTitle>
         </CardHeader>
@@ -123,9 +132,9 @@ export function ProgressPanel() {
             <p className="text-sm text-muted-foreground">Feedback from your mentor will show up here.</p>
           ) : (
             progress.recentFeedback.map((item) => (
-              <div key={`${item.reviewedAt}-${item.assignmentTitle}`}>
-                <p className="text-sm font-medium">{item.assignmentTitle}</p>
-                <p className="text-sm text-muted-foreground">{item.feedback}</p>
+              <div key={`${item.reviewedAt}-${item.assignmentTitle}`} className="rounded-xl bg-muted/70 px-4 py-3">
+                <p className="text-sm font-semibold">{item.assignmentTitle}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{item.feedback}</p>
               </div>
             ))
           )}

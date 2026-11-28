@@ -85,7 +85,7 @@ export function AuditPage() {
   return (
     <section className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Audit log</h1>
+        <h1 className="text-4xl">Audit log</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
           Read who did what. The log cannot be edited. Learning activity is kept in a separate record and shown below.
         </p>

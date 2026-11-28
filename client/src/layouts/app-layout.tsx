@@ -1,6 +1,7 @@
-import { Menu } from "lucide-react";
+import { KeyRound, LogOut, Menu } from "lucide-react";
 import { useState } from "react";
 import { Link, Outlet, useNavigate } from "react-router-dom";
+import { CircuitLines, DhruvaMark } from "@/components/art/code-art";
 import { SidebarNav } from "@/components/sidebar-nav";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -8,6 +9,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/features/auth/auth-context";
@@ -20,26 +22,48 @@ function roleLabel(role: string | undefined) {
   return "";
 }
 
+function firstName(name: string | undefined) {
+  return name?.trim().split(/\s+/)[0] ?? "";
+}
+
 export function AppLayout() {
   const [navOpen, setNavOpen] = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const initial = user?.name?.trim().charAt(0).toUpperCase() ?? "D";
 
   return (
-    <div className="min-h-screen bg-muted/40">
+    <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50">
         Skip to content
       </a>
-      <aside className="fixed inset-y-0 hidden w-64 flex-col border-r bg-card md:flex">
-        <div className="px-6 py-5">
-          <p className="text-lg font-semibold tracking-tight">Dhruva</p>
-          <p className="mt-1 text-xs text-muted-foreground">{roleLabel(user?.role)}</p>
+      <aside className="bg-grid-dark fixed inset-y-0 hidden w-72 flex-col overflow-hidden bg-[hsl(248_42%_14%)] text-white md:flex">
+        <CircuitLines className="pointer-events-none absolute -left-10 bottom-0 w-[420px] text-violet-300/15" />
+        <div className="relative px-5 py-6">
+          <div className="flex items-center gap-3">
+            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/10 ring-1 ring-white/15">
+              <DhruvaMark className="h-7 w-7 text-violet-200" />
+            </span>
+            <div>
+              <p className="font-serif text-2xl leading-none">Dhruva</p>
+              <p className="mt-1 font-mono text-[11px] text-white/60">{`role: "${roleLabel(user?.role).toLowerCase()}"`}</p>
+            </div>
+          </div>
         </div>
-        <SidebarNav />
+        <div className="relative">
+          <SidebarNav tone="dark" />
+        </div>
+        <div className="relative mt-auto px-5 py-6 font-mono text-[11px] leading-relaxed text-white/55">
+          {user?.role === "STUDENT"
+            ? "// one commit a day, with your mentor beside you"
+            : user?.role === "MENTOR"
+              ? "// review kindly. your feedback ships with them"
+              : "// invite, assign, and keep the build green"}
+        </div>
       </aside>
-      <div className="md:pl-64">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b bg-card/90 px-4 backdrop-blur">
-          <div className="flex items-center gap-2">
+      <div className="md:pl-72">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-md sm:px-6">
+          <div className="flex items-center gap-3">
             <Button
               variant="ghost"
               size="icon"
@@ -49,32 +73,58 @@ export function AppLayout() {
             >
               <Menu className="h-4 w-4" />
             </Button>
-            <span className="font-semibold md:hidden">Dhruva</span>
+            <div>
+              <p className="flex items-center gap-1.5 font-serif text-lg leading-none md:hidden">
+                <DhruvaMark className="h-5 w-5 text-primary" />
+                Dhruva
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {user?.role === "STUDENT" ? `Hi, ${firstName(user.name)}` : roleLabel(user?.role)}
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <NotificationTray />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" aria-label="Open profile menu">
-                  {user?.name}
+                <Button variant="outline" size="sm" className="h-10 rounded-full pl-1.5 pr-3" aria-label="Open profile menu">
+                  <span aria-hidden className="grid h-7 w-7 place-items-center rounded-full bg-primary text-xs text-primary-foreground">
+                    {initial}
+                  </span>
+                  <span className="max-w-[9rem] truncate">{user?.name}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <div className="flex items-center gap-3 px-3 pb-2 pt-2.5">
+                  <span aria-hidden className="grid h-9 w-9 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+                    {initial}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">{user?.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
+                  </div>
+                </div>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <Link to="/account/password">Change password</Link>
+                  <Link to="/account/password">
+                    <KeyRound aria-hidden />
+                    Change password
+                  </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem
+                  className="focus:bg-rose-50 focus:text-rose-700 focus:[&_svg]:text-rose-700"
                   onSelect={() => {
                     void logout().then(() => navigate("/login"));
                   }}
                 >
+                  <LogOut aria-hidden />
                   Sign out
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         </header>
-        <main id="main" className="mx-auto w-full max-w-6xl p-4 sm:p-6">
+        <main id="main" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
           <Outlet />
         </main>
       </div>

@@ -30,7 +30,7 @@ export function BreakGlassPage() {
   return (
     <section className="mx-auto max-w-2xl space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Private conversation</h1>
+        <h1 className="text-4xl">Private conversation</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Opening a conversation you are not part of requires a written reason. The read is audited and another administrator is notified.
         </p>

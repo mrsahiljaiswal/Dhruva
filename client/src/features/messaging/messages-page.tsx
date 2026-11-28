@@ -1,11 +1,19 @@
 import type { ChatMessage, Conversation, MessagingFeatures } from "@dhruva/shared";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, CheckCheck, MessageCirclePlus, SendHorizontal, Users } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
+import { TerminalArt } from "@/components/art/code-art";
 import { ErrorState } from "@/components/states/error-state";
 import { Spinner } from "@/components/states/spinner";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { selectClass, textareaClass } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/auth-context";
+import { clockTime, timeAgo } from "@/lib/time";
+import { cn } from "@/lib/utils";
 import {
   ApiError,
   listConversations,
@@ -17,14 +25,21 @@ import {
   sendMessage,
 } from "./api";
 
-const fieldClass = "w-full rounded-md border bg-background px-3 py-2 text-sm";
-
 function titleFor(conversation: Conversation, selfId: string): string {
   if (conversation.title) {
     return conversation.title;
   }
   const others = conversation.participants.filter((person) => person.id !== selfId);
   return others.map((person) => person.name).join(", ") || "Conversation";
+}
+
+function subtitleFor(conversation: Conversation, selfId: string): string {
+  if (conversation.type === "GROUP") {
+    return `${conversation.participants.length} members`;
+  }
+  const other = conversation.participants.find((person) => person.id !== selfId);
+  if (!other) return "";
+  return other.role === "MENTOR" ? "Your mentor" : other.role === "STUDENT" ? "Student" : "Administrator";
 }
 
 export function MessagesPage() {
@@ -41,9 +56,11 @@ export function MessagesPage() {
   const [peerEmail, setPeerEmail] = useState("");
   const [groupEmails, setGroupEmails] = useState("");
   const [groupTitle, setGroupTitle] = useState("");
+  const [newChat, setNewChat] = useState(false);
   const [typing, setTyping] = useState(false);
   const [saving, setSaving] = useState(false);
   const socketRef = useRef<{ emit: (event: string, payload: unknown) => void } | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   async function refreshList() {
     const rows = await listConversations();
@@ -83,6 +100,7 @@ export function MessagesPage() {
       return;
     }
     const controller = new AbortController();
+    setMessages(null);
     void listMessages(selected)
       .then((rows) => {
         if (controller.signal.aborted) {
@@ -117,6 +135,7 @@ export function MessagesPage() {
       socket.emit("conversation.join", { conversationId: selected });
       socket.on("message.new", () => {
         void listMessages(selected).then(setMessages);
+        void refreshList();
       });
       socket.on("message.read", () => {
         void listMessages(selected).then(setMessages);
@@ -137,34 +156,43 @@ export function MessagesPage() {
     };
   }, [selected, user?.id]);
 
+  useLayoutEffect(() => {
+    const box = scrollRef.current;
+    if (box) {
+      box.scrollTop = box.scrollHeight;
+    }
+  }, [messages, typing]);
+
   async function choose(body: unknown) {
     setSaving(true);
-    setError(null);
     try {
       const conversation = await openConversation(body);
       await refreshList();
+      setNewChat(false);
       setParams({ conversation: conversation.id });
     } catch (caught: unknown) {
-      setError(caught instanceof ApiError ? caught.message : "That conversation could not be opened.");
+      toast.error(caught instanceof ApiError ? caught.message : "That conversation could not be opened.");
     } finally {
       setSaving(false);
     }
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!selected || !draft.trim()) {
+  async function submit(event?: FormEvent) {
+    event?.preventDefault();
+    const text = draft.trim();
+    if (!selected || !text) {
       return;
     }
     setSaving(true);
-    setError(null);
+    setDraft("");
     try {
-      await sendMessage(selected, draft.trim());
-      setDraft("");
+      const sent = await sendMessage(selected, text);
+      setMessages((rows) => [sent, ...(rows ?? []).filter((row) => row.id !== sent.id)]);
       setMessages(await listMessages(selected));
       await refreshList();
     } catch (caught: unknown) {
-      setError(caught instanceof ApiError ? caught.message : "The message could not be sent.");
+      setDraft(text);
+      toast.error(caught instanceof ApiError ? caught.message : "The message could not be sent.");
     } finally {
       setSaving(false);
     }
@@ -178,119 +206,175 @@ export function MessagesPage() {
   }
 
   const current = conversations.find((conversation) => conversation.id === selected) ?? null;
+  const ordered = messages ? [...messages].reverse() : [];
+  const canStartOthers = (features.studentDirectMessages && user.role === "STUDENT") || (features.groupChat && user.role !== "ADMIN");
 
   return (
     <section className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Messages</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Conversations stay in the record. An open thread updates as messages arrive.</p>
-      </div>
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      <div className="grid gap-4 md:grid-cols-[16rem_1fr]">
-        <div className="space-y-3">
-          {user.role === "STUDENT" ? (
-            <Button type="button" className="w-full" disabled={saving} onClick={() => void choose({ type: "DIRECT", withMentor: true })}>
-              Message your mentor
-            </Button>
-          ) : null}
-          {user.role === "MENTOR" ? (
-            <form
-              className="space-y-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (studentId) {
-                  void choose({ type: "DIRECT", participantId: studentId });
-                }
-              }}
-            >
-              <select aria-label="Assigned student" className={fieldClass} value={studentId} onChange={(event) => setStudentId(event.target.value)}>
-                <option value="">Assigned student</option>
-                {students.map((student) => (
-                  <option key={student.id} value={student.id}>
-                    {student.name}
-                  </option>
-                ))}
-              </select>
-              <Button type="submit" className="w-full" disabled={saving || !studentId}>
-                Message student
-              </Button>
-            </form>
-          ) : null}
-          {features.studentDirectMessages && user.role === "STUDENT" ? (
-            <form
-              className="space-y-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void choose({ type: "DIRECT", email: peerEmail });
-              }}
-            >
-              <Input aria-label="Student email" value={peerEmail} onChange={(event) => setPeerEmail(event.target.value)} placeholder="Student email" />
-              <Button type="submit" variant="outline" className="w-full" disabled={saving}>
-                Message a student
-              </Button>
-            </form>
-          ) : null}
-          {features.groupChat && user.role !== "ADMIN" ? (
-            <form
-              className="space-y-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const emails = groupEmails.split(",").map((item) => item.trim()).filter(Boolean);
-                void choose({ type: "GROUP", emails, title: groupTitle || undefined });
-              }}
-            >
-              <Input aria-label="Group title" value={groupTitle} onChange={(event) => setGroupTitle(event.target.value)} placeholder="Group title" />
-              <textarea
-                aria-label="Group emails"
-                className={fieldClass}
-                value={groupEmails}
-                onChange={(event) => setGroupEmails(event.target.value)}
-                placeholder="Emails, separated by commas"
-              />
-              <Button type="submit" variant="outline" className="w-full" disabled={saving}>
-                Start a group
-              </Button>
-            </form>
-          ) : null}
-          <ul className="space-y-1">
-            {conversations.length === 0 ? <li className="text-sm text-muted-foreground">No conversations yet</li> : null}
-            {conversations.map((conversation) => (
-              <li key={conversation.id}>
-                <button
-                  type="button"
-                  className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent"
-                  onClick={() => setParams({ conversation: conversation.id })}
-                >
-                  {titleFor(conversation, user.id)}
-                  {conversation.unreadCount > 0 ? <span className="ml-2 text-xs">({conversation.unreadCount})</span> : null}
-                </button>
-              </li>
-            ))}
-          </ul>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="font-mono text-xs text-primary">{"socket.on('message')"}</p>
+          <h1 className="text-4xl">Messages</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {user?.role === "STUDENT"
+              ? "Talk to your mentor any time. New messages appear live."
+              : "Check in with your students. New messages appear live."}
+          </p>
         </div>
-        <div className="min-h-64 rounded-lg border bg-card p-4">
-          {!current || !messages ? (
-            <p className="text-sm text-muted-foreground">Choose a conversation.</p>
-          ) : (
-            <div className="flex h-full flex-col gap-3">
-              <h2 className="font-medium">{titleFor(current, user.id)}</h2>
-              <ol className="flex flex-1 flex-col-reverse gap-3">
-                {messages.map((message) => (
-                  <li key={message.id} className="text-sm">
-                    <p className="font-medium">{message.senderName}</p>
-                    <p>{message.body}</p>
-                    {message.senderId === user.id && message.readBy.some((receipt) => receipt.userId !== user.id) ? (
-                      <p className="text-xs text-muted-foreground">Read</p>
+      </div>
+
+      <div className="grid h-[calc(100vh-15rem)] min-h-[30rem] overflow-hidden rounded-3xl border bg-card shadow-card md:grid-cols-[18rem_1fr]">
+        <aside className={cn("flex min-h-0 flex-col border-r bg-muted/30", current && "hidden md:flex")}>
+          <div className="space-y-2 border-b p-4">
+            {user.role === "STUDENT" ? (
+              <Button type="button" className="w-full" disabled={saving} onClick={() => void choose({ type: "DIRECT", withMentor: true })}>
+                Message your mentor
+              </Button>
+            ) : null}
+            {user.role === "MENTOR" ? (
+              <form
+                className="space-y-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (studentId) {
+                    void choose({ type: "DIRECT", participantId: studentId });
+                  }
+                }}
+              >
+                <select aria-label="Assigned student" className={selectClass} value={studentId} onChange={(event) => setStudentId(event.target.value)}>
+                  <option value="">Choose a student</option>
+                  {students.map((student) => (
+                    <option key={student.id} value={student.id}>
+                      {student.name}
+                    </option>
+                  ))}
+                </select>
+                <Button type="submit" className="w-full" disabled={saving || !studentId}>
+                  Message student
+                </Button>
+              </form>
+            ) : null}
+            {canStartOthers ? (
+              <Button type="button" variant="outline" className="w-full" onClick={() => setNewChat(true)}>
+                <MessageCirclePlus className="h-4 w-4" aria-hidden />
+                New chat
+              </Button>
+            ) : null}
+          </div>
+          <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+            {conversations.length === 0 ? (
+              <li className="px-3 py-8 text-center text-sm text-muted-foreground">No conversations yet</li>
+            ) : null}
+            {conversations.map((conversation) => {
+              const name = titleFor(conversation, user.id);
+              const active = conversation.id === selected;
+              return (
+                <li key={conversation.id}>
+                  <button
+                    type="button"
+                    aria-label={name}
+                    className={cn(
+                      "flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors",
+                      active ? "bg-primary/10" : "hover:bg-background",
+                    )}
+                    onClick={() => setParams({ conversation: conversation.id })}
+                  >
+                    {conversation.type === "GROUP" ? (
+                      <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                        <Users className="h-4 w-4" />
+                      </span>
+                    ) : (
+                      <Avatar name={name} className="h-10 w-10" />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className={cn("block truncate text-sm", active ? "font-bold text-primary" : "font-semibold")}>{name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {conversation.lastMessageAt ? timeAgo(conversation.lastMessageAt) : subtitleFor(conversation, user.id)}
+                      </span>
+                    </span>
+                    {conversation.unreadCount > 0 ? (
+                      <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground">
+                        {conversation.unreadCount}
+                      </span>
                     ) : null}
-                  </li>
-                ))}
-              </ol>
-              {typing ? <p className="text-xs text-muted-foreground">Someone is typing</p> : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </aside>
+
+        <div className={cn("flex min-h-0 flex-col", !current && "hidden md:flex")}>
+          {!current ? (
+            <div className="grid flex-1 place-items-center p-8 text-center">
+              <div>
+                <TerminalArt className="mx-auto mb-4 h-20 w-32" />
+                <p className="font-serif text-xl font-semibold">Pick a conversation</p>
+                <p className="mt-1 text-sm text-muted-foreground">Or start one with your mentor. No question is too small.</p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <header className="flex items-center gap-3 border-b px-4 py-3">
+                <Button type="button" variant="ghost" size="icon" className="md:hidden" aria-label="Back to conversations" onClick={() => setParams({})}>
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+                <Avatar name={titleFor(current, user.id)} className="h-10 w-10" />
+                <div className="min-w-0">
+                  <h2 className="truncate font-sans text-base font-bold tracking-normal">{titleFor(current, user.id)}</h2>
+                  <p className="text-xs text-muted-foreground">{typing ? "typing…" : subtitleFor(current, user.id)}</p>
+                </div>
+              </header>
+              <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[radial-gradient(hsl(250_30%_40%/0.08)_1px,transparent_1px)] px-4 py-5 [background-size:18px_18px]">
+                {!messages ? <Spinner /> : null}
+                {messages && ordered.length === 0 ? (
+                  <p className="py-10 text-center text-sm text-muted-foreground">Say hello. Your first message starts the conversation.</p>
+                ) : null}
+                {ordered.map((message) => {
+                  const mine = message.senderId === user.id;
+                  const read = mine && message.readBy.some((receipt) => receipt.userId !== user.id);
+                  return (
+                    <div key={message.id} className={cn("animate-rise flex items-end gap-2", mine ? "justify-end" : "justify-start")}>
+                      {!mine ? <Avatar name={message.senderName} className="h-7 w-7 text-[10px]" /> : null}
+                      <div className={cn("max-w-[75%] space-y-1", mine && "items-end text-right")}>
+                        {!mine && current.type === "GROUP" ? <p className="px-1 text-xs font-semibold text-muted-foreground">{message.senderName}</p> : null}
+                        <p
+                          className={cn(
+                            "whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-left text-sm leading-relaxed shadow-sm",
+                            mine ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md border bg-card",
+                          )}
+                        >
+                          {message.body}
+                        </p>
+                        <p className="flex items-center justify-end gap-1 px-1 text-[11px] text-muted-foreground">
+                          {clockTime(message.sentAt)}
+                          {read ? (
+                            <span className="inline-flex items-center gap-0.5 text-primary">
+                              <CheckCheck className="h-3.5 w-3.5" aria-hidden />
+                              Read
+                            </span>
+                          ) : null}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+                {typing ? (
+                  <div className="flex items-center gap-1 px-2" aria-label="Someone is typing">
+                    {[0, 1, 2].map((dot) => (
+                      <span key={dot} className="h-2 w-2 animate-bounce rounded-full bg-primary/50" style={{ animationDelay: `${dot * 150}ms` }} />
+                    ))}
+                  </div>
+                ) : null}
+              </div>
               {current.writable ? (
-                <form className="flex gap-2" onSubmit={(event) => void submit(event)}>
+                <form className="flex items-end gap-2 border-t bg-card p-3" onSubmit={(event) => void submit(event)}>
                   <Input
                     aria-label="Message"
+                    className="h-12 rounded-full px-5"
+                    placeholder="Write a message…"
                     value={draft}
+                    autoComplete="off"
                     onChange={(event) => {
                       setDraft(event.target.value);
                       if (selected) {
@@ -298,17 +382,66 @@ export function MessagesPage() {
                       }
                     }}
                   />
-                  <Button type="submit" disabled={saving}>
-                    Send
+                  <Button type="submit" size="icon" className="h-12 w-12 shrink-0 rounded-full" aria-label="Send" disabled={saving || !draft.trim()}>
+                    <SendHorizontal className="h-5 w-5" />
                   </Button>
                 </form>
               ) : (
-                <p className="text-sm text-muted-foreground">This conversation is closed to new messages.</p>
+                <p className="border-t p-4 text-center text-sm text-muted-foreground">This conversation is closed to new messages.</p>
               )}
-            </div>
+            </>
           )}
         </div>
       </div>
+
+      <Dialog open={newChat} onOpenChange={setNewChat}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Start a chat</DialogTitle>
+            <p className="text-sm text-muted-foreground">Message a classmate, or start a study group.</p>
+          </DialogHeader>
+          <div className="space-y-6">
+            {features.studentDirectMessages && user.role === "STUDENT" ? (
+              <form
+                className="space-y-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void choose({ type: "DIRECT", email: peerEmail });
+                }}
+              >
+                <p className="text-sm font-semibold">One classmate</p>
+                <Input aria-label="Student email" value={peerEmail} onChange={(event) => setPeerEmail(event.target.value)} placeholder="classmate@college.edu" />
+                <Button type="submit" variant="outline" className="w-full" disabled={saving}>
+                  Message a student
+                </Button>
+              </form>
+            ) : null}
+            {features.groupChat && user.role !== "ADMIN" ? (
+              <form
+                className="space-y-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const emails = groupEmails.split(",").map((item) => item.trim()).filter(Boolean);
+                  void choose({ type: "GROUP", emails, title: groupTitle || undefined });
+                }}
+              >
+                <p className="text-sm font-semibold">Study group</p>
+                <Input aria-label="Group title" value={groupTitle} onChange={(event) => setGroupTitle(event.target.value)} placeholder="DSA night owls" />
+                <textarea
+                  aria-label="Group emails"
+                  className={cn(textareaClass, "min-h-20")}
+                  value={groupEmails}
+                  onChange={(event) => setGroupEmails(event.target.value)}
+                  placeholder="Emails, separated by commas"
+                />
+                <Button type="submit" variant="outline" className="w-full" disabled={saving}>
+                  Start a group
+                </Button>
+              </form>
+            ) : null}
+          </div>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

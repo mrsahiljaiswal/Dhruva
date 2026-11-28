@@ -10,8 +10,7 @@ import { Spinner } from "@/components/states/spinner";
 import { useAuth } from "@/features/auth/auth-context";
 import { ApiError, createAnnouncement, listAnnouncements, updateAnnouncement } from "./api";
 
-const selectClass =
-  "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+import { selectClass } from "@/components/ui/field";
 
 function toIso(value: string): string | undefined {
   if (!value) {
@@ -123,7 +122,7 @@ export function AnnouncementsPage() {
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Announcements</h1>
+        <h1 className="text-4xl">Announcements</h1>
         <p className="mt-1 text-sm text-muted-foreground">Messages published to you, a cohort, a branch, or a mentor group.</p>
       </div>
       {error ? <ErrorState title="Something went wrong" description={error} /> : null}

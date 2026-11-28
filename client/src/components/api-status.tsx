@@ -45,5 +45,5 @@ export function ApiStatus() {
     );
   }
 
-  return <Badge>API connected</Badge>;
+  return <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800">API connected</Badge>;
 }

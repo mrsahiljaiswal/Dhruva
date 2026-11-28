@@ -1,6 +1,7 @@
 import { RESOURCE_MIME_TYPES, SUBMISSION_MAX_BYTES, type RecipientView, type SubmissionRevision } from "@dhruva/shared";
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import { BackLink } from "@/components/ui/back-link";
 import { ErrorState } from "@/components/states/error-state";
 import { Spinner } from "@/components/states/spinner";
 import { Badge } from "@/components/ui/badge";
@@ -209,12 +210,10 @@ export function SubmissionPage({ audience }: { audience: "student" | "mentor" | 
   return (
     <section className="space-y-6">
       <div>
-        <Link className="text-sm underline" to={back}>
-          Back to assignments
-        </Link>
-        <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
+        <BackLink to={back} label="Back to assignments" />
+        <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{recipient.assignment.title}</h1>
+            <h1 className="text-4xl">{recipient.assignment.title}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{recipient.assignment.description}</p>
           </div>
           <div className="flex gap-2">

@@ -11,7 +11,8 @@ import {
 } from "@dhruva/shared";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import { BackLink } from "@/components/ui/back-link";
 import { ErrorState } from "@/components/states/error-state";
 import { Spinner } from "@/components/states/spinner";
 import { Button } from "@/components/ui/button";
@@ -256,12 +257,10 @@ export function ResourceEditorPage() {
   return (
     <section className="space-y-6">
       <div className="flex items-center justify-between gap-3">
-        <Link to={base} className="text-sm text-muted-foreground hover:text-foreground">
-          Library
-        </Link>
+        <BackLink to={base} label="Back to library" />
         {resource ? <p className="text-xs text-muted-foreground">v{resource.version}</p> : null}
       </div>
-      <h1 className="text-3xl font-semibold tracking-tight">{resource ? "Edit" : "Write"}</h1>
+      <h1 className="text-4xl">{resource ? "Edit" : "Write"}</h1>
       {archived ? <p className="text-sm text-muted-foreground">Archived.</p> : null}
       {notice ? <p className="text-sm text-emerald-700">{notice}</p> : null}
       {error && resource ? <p className="text-sm text-destructive">{error}</p> : null}

@@ -56,7 +56,7 @@ export function SettingsPage() {
   return (
     <section className="mx-auto max-w-xl space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Platform settings</h1>
+        <h1 className="text-4xl">Platform settings</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Student-to-student messages and group chats stay off until you turn them on. Support thresholds only change the labels mentors and admins see.
         </p>

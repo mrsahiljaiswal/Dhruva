@@ -46,6 +46,14 @@ export default {
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
       },
+      fontFamily: {
+        sans: ["Plus Jakarta Sans", "ui-sans-serif", "system-ui", "sans-serif"],
+        serif: ["Fraunces", "ui-serif", "Georgia", "serif"],
+        mono: ["JetBrains Mono", "ui-monospace", "Consolas", "monospace"],
+      },
+      boxShadow: {
+        card: "0 18px 40px -28px hsl(250 40% 20% / 0.45)",
+      },
     },
   },
   plugins: [animate],

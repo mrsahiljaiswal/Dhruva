@@ -1,94 +1,117 @@
 import type { DiscussionPost } from "@dhruva/shared";
+import { HelpCircle } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
 import { ApiError, createDoubt, listResourcePosts } from "./api";
-import { areaClass } from "./labels";
+import { PostCard } from "./forum-page";
+import { areaClass, codeAreaClass } from "./labels";
 
 export function DoubtSection({ resourceId }: { resourceId: string }) {
   const [posts, setPosts] = useState<DiscussionPost[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [code, setCode] = useState("");
   const [saving, setSaving] = useState(false);
+  const [freshId, setFreshId] = useState<string | null>(null);
 
-  function load() {
+  useEffect(() => {
+    setPosts(null);
+    setError(null);
     void listResourcePosts(resourceId)
       .then(setPosts)
       .catch((caught: unknown) => {
         setError(caught instanceof ApiError ? caught.message : "The doubts could not be loaded.");
       });
-  }
-
-  useEffect(() => {
-    setPosts(null);
-    setError(null);
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resourceId]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
-    setError(null);
     try {
-      await createDoubt(resourceId, { title, body, codeSnippet: code.trim() ? code : null });
+      const created = await createDoubt(resourceId, { title, body, codeSnippet: code.trim() ? code : null });
       setTitle("");
       setBody("");
       setCode("");
-      load();
+      setOpen(false);
+      setFreshId(created.id);
+      setPosts((rows) => [created, ...(rows ?? []).filter((row) => row.id !== created.id)]);
+      toast.success("Doubt posted. Your mentor will see it.");
     } catch (caught: unknown) {
-      setError(caught instanceof ApiError ? caught.message : "The doubt could not be posted.");
+      toast.error(caught instanceof ApiError ? caught.message : "The doubt could not be posted.");
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <section className="space-y-4 border-t pt-6">
-      <h2 className="text-lg font-semibold">Doubts</h2>
-      <p className="text-sm text-muted-foreground">Ask about this reading. A code snippet stays as text.</p>
+    <section className="space-y-4 rounded-3xl border bg-card/60 p-5 shadow-card sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
+            <HelpCircle className="h-5 w-5" aria-hidden />
+          </span>
+          <div>
+            <h2 className="text-2xl">Doubts</h2>
+            <p className="text-sm text-muted-foreground">Stuck on this reading? Ask here. Code stays as plain text.</p>
+          </div>
+        </div>
+        {!open ? (
+          <Button type="button" onClick={() => setOpen(true)}>
+            Ask a doubt
+          </Button>
+        ) : null}
+      </div>
+
       {error ? (
         <p className="text-sm text-destructive" role="alert">
           {error}
         </p>
       ) : null}
+
+      {open ? (
+        <form className="animate-rise space-y-3 rounded-2xl border bg-background p-4" onSubmit={(event) => void submit(event)}>
+          <label className="block space-y-1.5 text-sm font-medium">
+            Title
+            <Input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="What is confusing you?" required />
+          </label>
+          <label className="block space-y-1.5 text-sm font-medium">
+            Question
+            <textarea className={areaClass} value={body} onChange={(event) => setBody(event.target.value)} required />
+          </label>
+          <label className="block space-y-1.5 text-sm font-medium">
+            Code snippet
+            <textarea
+              className={codeAreaClass}
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              placeholder="// optional"
+              spellCheck={false}
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? "Posting…" : "Post doubt"}
+            </Button>
+          </div>
+        </form>
+      ) : null}
+
       {posts === null ? null : posts.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No doubts on this reading yet.</p>
+        <p className="rounded-2xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">No doubts on this reading yet.</p>
       ) : (
         <ul className="space-y-3">
           {posts.map((post) => (
-            <li key={post.id}>
-              <Link to={`/forum/${post.id}`} className="font-medium hover:underline">
-                {post.title}
-              </Link>
-              <p className="text-xs text-muted-foreground">
-                {post.authorName} · {post.status === "RESOLVED" ? "Resolved" : "Open"} · {post.replyCount}{" "}
-                {post.replyCount === 1 ? "reply" : "replies"}
-              </p>
-            </li>
+            <PostCard key={post.id} post={post} fresh={post.id === freshId} />
           ))}
         </ul>
       )}
-      <form className="space-y-3" onSubmit={(event) => void submit(event)}>
-        <label className="block space-y-1 text-sm">
-          Title
-          <Input value={title} onChange={(event) => setTitle(event.target.value)} required />
-        </label>
-        <label className="block space-y-1 text-sm">
-          Question
-          <textarea className={areaClass} value={body} onChange={(event) => setBody(event.target.value)} required />
-        </label>
-        <label className="block space-y-1 text-sm">
-          Code snippet
-          <textarea className={areaClass} value={code} onChange={(event) => setCode(event.target.value)} spellCheck={false} />
-        </label>
-        <Button type="submit" disabled={saving}>
-          Ask a doubt
-        </Button>
-      </form>
     </section>
   );
 }

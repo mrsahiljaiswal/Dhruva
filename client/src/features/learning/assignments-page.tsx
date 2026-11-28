@@ -7,12 +7,18 @@ import {
   type AssignmentTarget,
   type Branch,
 } from "@dhruva/shared";
+import { Archive, CalendarClock, ClipboardList, FileCode2, Plus, Send, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
+import { EmptyState } from "@/components/states/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { selectClass } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PageHero, heroButton } from "@/components/ui/page-hero";
+import { toast } from "@/components/ui/toast";
+import { cn } from "@/lib/utils";
 import { useAuth } from "@/features/auth/auth-context";
 import { listResources } from "@/features/resources/api";
 import { ApiError, archiveAssignment, createAssignment, listAssignmentDefinitions, publishAssignment } from "./api";
@@ -33,10 +39,21 @@ function formError(errors: Record<string, unknown>): string | null {
   return null;
 }
 
-const selectClass =
-  "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
 type Definition = Awaited<ReturnType<typeof listAssignmentDefinitions>>[number];
+
+const STATUS_LABEL: Record<Definition["status"], string> = { DRAFT: "Drafts", PUBLISHED: "Published", ARCHIVED: "Archived" };
+const SUBMISSION_LABEL: Record<(typeof SUBMISSION_TYPES)[number], string> = {
+  TEXT: "Written answer",
+  FILE: "File upload",
+  REPOSITORY: "Git repository link",
+  EDITOR_LINK: "Online editor link",
+  NONE: "Nothing to submit",
+};
+const STATUS_TONE: Record<Definition["status"], string> = {
+  DRAFT: "border-amber-200 bg-amber-50 text-amber-800",
+  PUBLISHED: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  ARCHIVED: "bg-muted text-muted-foreground",
+};
 
 export function AssignmentsPage() {
   const { user, listCohorts, listPeople, listMentorStudents } = useAuth();
@@ -47,6 +64,8 @@ export function AssignmentsPage() {
   const [resources, setResources] = useState<{ id: string; title: string }[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [composing, setComposing] = useState(false);
+  const [view, setView] = useState<Definition["status"]>("DRAFT");
   const isAdmin = user?.role === "ADMIN";
   const form = useForm({
     resolver: zodResolver(createAssignmentSchema),
@@ -96,21 +115,140 @@ export function AssignmentsPage() {
   const students = isAdmin ? people.filter((person) => person.role === "STUDENT") : mine;
   const mentors = people.filter((person) => person.role === "MENTOR");
 
+  const counts = {
+    DRAFT: rows.filter((row) => row.status === "DRAFT").length,
+    PUBLISHED: rows.filter((row) => row.status === "PUBLISHED").length,
+    ARCHIVED: rows.filter((row) => row.status === "ARCHIVED").length,
+  };
+  const visible = rows.filter((row) => row.status === view);
+
   return (
-    <section className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Assignments</h1>
-        <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-          A draft stays private. Publishing gives one copy to each student the target covers.
-        </p>
+    <section className="space-y-6">
+      <PageHero
+        kicker="$ git commit -m 'new task'"
+        title="Assignments"
+        description="A draft stays private. Publishing gives one copy to each student the target covers."
+        actions={
+          <Button type="button" className={heroButton} onClick={() => setComposing(true)}>
+            <Plus className="h-4 w-4" aria-hidden />
+            New assignment
+          </Button>
+        }
+      />
+
+      {notice ? (
+        <p className="animate-rise rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">{notice}</p>
+      ) : null}
+      {error && !composing ? <p className="text-sm text-destructive">{error}</p> : null}
+
+      <div role="tablist" aria-label="Assignment status" className="inline-flex rounded-full border bg-card p-1 shadow-sm">
+        {(["DRAFT", "PUBLISHED", "ARCHIVED"] as const).map((status) => (
+          <button
+            key={status}
+            type="button"
+            role="tab"
+            aria-selected={view === status}
+            onClick={() => setView(status)}
+            className={cn(
+              "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
+              view === status ? "bg-[hsl(248_42%_15%)] text-white" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {STATUS_LABEL[status]} <span className="ml-1 font-mono text-xs opacity-70">{counts[status]}</span>
+          </button>
+        ))}
       </div>
 
-      <Card className="shadow-sm">
-        <CardHeader>
-          <CardTitle>New assignment</CardTitle>
-          <CardDescription>Due dates are stored in UTC. Overdue is calculated when someone reads the work.</CardDescription>
-        </CardHeader>
-        <CardContent>
+      {visible.length === 0 ? (
+        <EmptyState
+          title={view === "DRAFT" ? "No drafts" : view === "PUBLISHED" ? "Nothing published yet" : "Nothing archived"}
+          description={view === "DRAFT" ? "Start a new assignment. It stays private until you publish it." : "Assignments move here as you publish or archive them."}
+          action={
+            view === "DRAFT" ? (
+              <Button type="button" onClick={() => setComposing(true)}>
+                <Plus className="h-4 w-4" aria-hidden />
+                New assignment
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : null}
+
+      <ul className="grid gap-4 md:grid-cols-2">
+        {visible.map((row) => (
+          <li key={row.id} className="flex flex-col rounded-2xl border bg-card p-5 shadow-card">
+            <div className="flex items-start justify-between gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                {row.language || row.submissionType === "REPOSITORY" || row.submissionType === "EDITOR_LINK" ? <FileCode2 className="h-5 w-5" aria-hidden /> : <ClipboardList className="h-5 w-5" aria-hidden />}
+              </span>
+              <Badge className={STATUS_TONE[row.status]}>{row.status === "DRAFT" ? "Draft" : STATUS_LABEL[row.status]}</Badge>
+            </div>
+            <p className="mt-3 font-serif text-lg font-semibold leading-snug">{row.title}</p>
+            {row.description ? <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{row.description}</p> : null}
+            <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1">
+                <CalendarClock className="h-3.5 w-3.5" aria-hidden />
+                Due {new Date(row.dueDate).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" })}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1">
+                <Users className="h-3.5 w-3.5" aria-hidden />
+                {row.status === "DRAFT" ? "Not sent yet" : `${row.recipientCount} recipient${row.recipientCount === 1 ? "" : "s"}`}
+              </span>
+              <span className="rounded-full bg-muted px-2.5 py-1 font-mono">{row.submissionType.toLowerCase().replace("_", " ")}</span>
+              {row.priority === "HIGH" ? <span className="rounded-full bg-rose-50 px-2.5 py-1 font-medium text-rose-700">High priority</span> : null}
+            </div>
+            <div className="mt-auto flex items-center gap-2 pt-4">
+              {row.status === "DRAFT" ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    void publishAssignment(row.id, row.revision)
+                      .then(() => {
+                        toast.success(`Published “${row.title}”.`);
+                        reload();
+                      })
+                      .catch((caught: unknown) => {
+                        setError(caught instanceof ApiError ? caught.message : "Could not publish.");
+                      });
+                  }}
+                >
+                  <Send className="h-4 w-4" aria-hidden />
+                  Publish
+                </Button>
+              ) : null}
+              {row.status !== "ARCHIVED" ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    void archiveAssignment(row.id, row.revision)
+                      .then(() => {
+                        toast.success(`Archived “${row.title}”.`);
+                        reload();
+                      })
+                      .catch((caught: unknown) => {
+                        setError(caught instanceof ApiError ? caught.message : "Could not archive.");
+                      });
+                  }}
+                >
+                  <Archive className="h-4 w-4" aria-hidden />
+                  Archive
+                </Button>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <Dialog open={composing} onOpenChange={setComposing}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <p className="font-mono text-xs text-primary">touch assignment.md</p>
+            <DialogTitle>New assignment</DialogTitle>
+            <p className="text-sm text-muted-foreground">Due dates are stored in UTC. Overdue is calculated when someone reads the work.</p>
+          </DialogHeader>
           <form
             className="grid gap-3"
             onSubmit={form.handleSubmit(async (values) => {
@@ -122,8 +260,10 @@ export function AssignmentsPage() {
                   resourceId: values.resourceId || null,
                   language: values.language || null,
                 });
-                setNotice(`Saved “${created.title}” as a draft.`);
+                toast.success(`Saved “${created.title}” as a draft.`);
                 form.reset();
+                setComposing(false);
+                setView("DRAFT");
                 reload();
               } catch (caught) {
                 setError(caught instanceof ApiError ? caught.message : "Could not save the assignment.");
@@ -155,7 +295,7 @@ export function AssignmentsPage() {
                 <select className={selectClass} {...form.register("priority")}>
                   {PRIORITIES.map((priority) => (
                     <option key={priority} value={priority}>
-                      {priority}
+                      {priority.charAt(0) + priority.slice(1).toLowerCase()}
                     </option>
                   ))}
                 </select>
@@ -166,7 +306,7 @@ export function AssignmentsPage() {
               <select className={selectClass} {...form.register("submissionType")}>
                 {SUBMISSION_TYPES.map((type) => (
                   <option key={type} value={type}>
-                    {type}
+                    {SUBMISSION_LABEL[type]}
                   </option>
                 ))}
               </select>
@@ -321,64 +461,17 @@ export function AssignmentsPage() {
             </div>
             {formError(form.formState.errors) ? <p className="text-sm text-destructive">{formError(form.formState.errors)}</p> : null}
             {error ? <p className="text-sm text-destructive">{error}</p> : null}
-            {notice ? <p className="text-sm">{notice}</p> : null}
-            <Button type="submit">Save draft</Button>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="ghost" onClick={() => setComposing(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? "Saving…" : "Save draft"}
+              </Button>
+            </div>
           </form>
-        </CardContent>
-      </Card>
-
-      <ul className="grid gap-3">
-        {rows.map((row) => (
-          <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
-            <div>
-              <p className="font-medium">{row.title}</p>
-              <p className="text-sm text-muted-foreground">
-                {row.targetType} · {row.recipientCount} recipient{row.recipientCount === 1 ? "" : "s"}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge>{row.status}</Badge>
-              {row.status === "DRAFT" ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    void publishAssignment(row.id, row.revision)
-                      .then(() => {
-                        setNotice(`Published “${row.title}”.`);
-                        reload();
-                      })
-                      .catch((caught: unknown) => {
-                        setError(caught instanceof ApiError ? caught.message : "Could not publish.");
-                      });
-                  }}
-                >
-                  Publish
-                </Button>
-              ) : null}
-              {row.status !== "ARCHIVED" ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    void archiveAssignment(row.id, row.revision)
-                      .then(() => {
-                        setNotice(`Archived “${row.title}”.`);
-                        reload();
-                      })
-                      .catch((caught: unknown) => {
-                        setError(caught instanceof ApiError ? caught.message : "Could not archive.");
-                      });
-                  }}
-                >
-                  Archive
-                </Button>
-              ) : null}
-            </div>
-          </li>
-        ))}
-      </ul>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

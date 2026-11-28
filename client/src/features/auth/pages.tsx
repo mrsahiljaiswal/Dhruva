@@ -11,6 +11,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { ErrorState } from "@/components/states/error-state";
+import { CircuitLines, CodeWindow, DhruvaMark } from "@/components/art/code-art";
 import { Spinner } from "@/components/states/spinner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,13 +36,53 @@ function AuthScreen({ title, children }: { title: string; children: ReactNode })
     );
   }
   return (
-    <main className="mx-auto flex min-h-screen max-w-md items-center p-6">
-      <Card className="w-full">
-        <CardHeader>
-          <CardTitle>{title}</CardTitle>
-        </CardHeader>
-        <CardContent>{children}</CardContent>
-      </Card>
+    <main className="grid min-h-screen lg:grid-cols-[1.1fr_0.9fr]">
+      <section className="bg-grid-dark relative hidden overflow-hidden bg-[hsl(248_42%_14%)] text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <CircuitLines className="pointer-events-none absolute -right-16 bottom-0 w-[520px] text-violet-300/20" />
+        <div className="absolute -left-24 top-1/3 h-72 w-72 rounded-full bg-violet-500/25 blur-3xl" />
+        <div className="relative flex items-center gap-3">
+          <DhruvaMark className="h-10 w-10 text-violet-200" />
+          <div>
+            <p className="font-serif text-3xl leading-none">Dhruva</p>
+            <p className="mt-1 font-mono text-xs text-white/60">learn.build.ship()</p>
+          </div>
+        </div>
+        <div className="relative max-w-lg">
+          <p className="font-mono text-sm text-emerald-300">$ git checkout -b first-year</p>
+          <h1 className="mt-3 font-serif text-5xl leading-tight">
+            Every great engineer started with <span className="text-amber-300">Hello, World.</span>
+          </h1>
+          <p className="mt-4 text-base leading-relaxed text-white/75">
+            Daily practice, real assignments, quizzes, and a mentor who reviews your code.
+          </p>
+          <div className="relative mt-8">
+            <CodeWindow className="max-w-md" />
+            <span className="drift absolute -right-4 -top-5 rounded-full border border-white/15 bg-white/10 px-3 py-1 font-mono text-xs text-emerald-300 backdrop-blur">
+              ✓ 200 OK
+            </span>
+            <span
+              className="drift absolute -bottom-4 right-10 rounded-full border border-white/15 bg-white/10 px-3 py-1 font-mono text-xs text-sky-300 backdrop-blur"
+              style={{ animationDelay: "1.5s" }}
+            >
+              O(log n)
+            </span>
+          </div>
+        </div>
+        <p className="relative font-mono text-xs text-white/45">// invite only. your college sends the link.</p>
+      </section>
+      <section className="flex items-center justify-center p-6">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <p className="flex items-center gap-2 text-sm font-semibold text-primary lg:hidden">
+              <DhruvaMark className="h-6 w-6" />
+              Dhruva
+            </p>
+            <p className="font-mono text-xs text-muted-foreground">{"> authenticate --role you"}</p>
+            <CardTitle className="font-serif text-3xl">{title}</CardTitle>
+          </CardHeader>
+          <CardContent>{children}</CardContent>
+        </Card>
+      </section>
     </main>
   );
 }
@@ -89,7 +130,9 @@ export function LoginPage() {
           Sign in
         </Button>
         <p className="text-sm">
-          <Link to="/forgot-password">Forgot password</Link>
+          <Link className="font-medium text-primary" to="/forgot-password">
+            Forgot password
+          </Link>
         </p>
       </form>
     </AuthScreen>
@@ -199,7 +242,7 @@ export function ChangePasswordPage() {
 
   return (
     <section className="mx-auto max-w-md space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Change password</h1>
+      <h1 className="text-4xl">Change password</h1>
       {done ? (
         <p>Password updated.</p>
       ) : (

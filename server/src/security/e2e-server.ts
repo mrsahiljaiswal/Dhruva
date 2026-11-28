@@ -3,7 +3,7 @@ import { createPlatform } from "./harness.js";
 
 const port = Number(process.env.PORT ?? 4010);
 const clientOrigin = process.env.CLIENT_ORIGIN ?? "http://127.0.0.1:4173";
-const platform = await createPlatform({ clientOrigin });
+const platform = await createPlatform({ clientOrigin, tickingClock: true });
 const server = createServer(platform.app);
 
 server.listen(port, "127.0.0.1", () => {
