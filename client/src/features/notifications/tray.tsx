@@ -145,7 +145,7 @@ export function NotificationTray() {
           <label className="mt-2 flex cursor-pointer items-center gap-2 border-t px-2 pb-1 pt-3 text-sm text-muted-foreground">
             <input
               type="checkbox"
-              className="h-4 w-4 accent-[hsl(250_72%_46%)]"
+              className="h-4 w-4 accent-[hsl(var(--primary))]"
               checked={email}
               onChange={(event) => {
                 const next = event.target.checked;

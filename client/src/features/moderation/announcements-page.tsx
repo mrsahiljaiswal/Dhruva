@@ -11,6 +11,7 @@ import { useAuth } from "@/features/auth/auth-context";
 import { ApiError, createAnnouncement, listAnnouncements, updateAnnouncement } from "./api";
 
 import { selectClass } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
 
 function toIso(value: string): string | undefined {
   if (!value) {
@@ -146,7 +147,7 @@ export function AnnouncementsPage() {
               />
               <label className="block space-y-1 text-sm">
                 <span>Audience</span>
-                <select
+                <NativeSelect
                   aria-label="Audience"
                   className={selectClass}
                   value={audience}
@@ -159,7 +160,7 @@ export function AnnouncementsPage() {
                   <option value="COHORT">Cohort</option>
                   <option value="BRANCH">Branch</option>
                   <option value="MENTOR_GROUP">Mentor group</option>
-                </select>
+                </NativeSelect>
               </label>
               {choices.length > 0 ? (
                 <fieldset className="space-y-1">

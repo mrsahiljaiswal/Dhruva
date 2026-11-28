@@ -21,6 +21,7 @@ const AREAS = [
 ];
 
 import { selectClass } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
 
 type Person = Awaited<ReturnType<ReturnType<typeof useAuth>["listPeople"]>>[number];
 
@@ -299,36 +300,36 @@ export function AdminDashboard() {
               </label>
               <label className="space-y-1 text-sm">
                 <span>Role</span>
-                <select className={selectClass} {...form.register("role")}>
+                <NativeSelect className={selectClass} {...form.register("role")}>
                   <option value="MENTOR">Mentor</option>
                   <option value="STUDENT">Student</option>
                   <option value="ADMIN">Admin</option>
-                </select>
+                </NativeSelect>
               </label>
               {role === "STUDENT" ? (
                 <label className="space-y-1 text-sm">
                   <span>Branch</span>
-                  <select className={selectClass} {...form.register("branch")}>
+                  <NativeSelect className={selectClass} {...form.register("branch")}>
                     <option value="">Select a branch</option>
                     {BRANCHES.map((branch) => (
                       <option key={branch} value={branch}>
                         {branch}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </label>
               ) : null}
               {role === "STUDENT" ? (
                 <label className="space-y-1 text-sm">
                   <span>Cohort</span>
-                  <select className={selectClass} {...form.register("cohortId")}>
+                  <NativeSelect className={selectClass} {...form.register("cohortId")}>
                     <option value="">Select a cohort</option>
                     {cohorts.map((cohort) => (
                       <option key={cohort.id} value={cohort.id}>
                         {cohort.name}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </label>
               ) : null}
               <Button type="submit">Send invite</Button>
@@ -570,14 +571,14 @@ function MentorForm({
     >
       <label className="space-y-1 text-sm">
         <span>Mentor</span>
-        <select className={selectClass} name="mentorId" defaultValue="">
+        <NativeSelect className={selectClass} name="mentorId" defaultValue="">
           <option value="">Select a mentor</option>
           {mentors.map((mentor) => (
             <option key={mentor.id} value={mentor.id}>
               {mentor.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <fieldset className="space-y-1 text-sm">
         <legend>Students</legend>

@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { timeAgo } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { NativeSelect } from "@/components/ui/native-select";
 import { ApiError, createForumPost, listForumPosts } from "./api";
 import { CATEGORY_LABELS, areaClass, codeAreaClass, fieldClass } from "./labels";
 
@@ -152,8 +153,8 @@ export function ForumPage() {
 
   return (
     <section className="mx-auto max-w-3xl space-y-6">
-      <header className="bg-grid-dark relative overflow-hidden rounded-3xl bg-[hsl(248_42%_15%)] px-6 py-7 text-white shadow-card sm:px-8">
-        <CircuitLines className="pointer-events-none absolute -right-10 -top-6 w-80 text-violet-300/15" />
+      <header className="bg-grid-dark relative overflow-hidden rounded-3xl bg-[hsl(var(--ink))] px-6 py-7 text-white shadow-card sm:px-8">
+        <CircuitLines className="pointer-events-none absolute -right-10 -top-6 w-80 text-[hsl(var(--glow)/0.15)]" />
         <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="font-mono text-xs text-emerald-300">$ git push origin question</p>
@@ -259,7 +260,7 @@ export function ForumPage() {
             </label>
             <label className="block space-y-1.5 text-sm font-medium">
               Category
-              <select
+              <NativeSelect
                 className={fieldClass}
                 aria-label="Post category"
                 value={postCategory}
@@ -270,7 +271,7 @@ export function ForumPage() {
                     {CATEGORY_LABELS[item]}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             <label className="block space-y-1.5 text-sm font-medium">
               Question

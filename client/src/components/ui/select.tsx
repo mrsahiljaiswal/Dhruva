@@ -34,7 +34,7 @@ export const SelectContent = forwardRef<HTMLDivElement, ComponentPropsWithoutRef
         position={position}
         sideOffset={6}
         className={cn(
-          "animate-pop z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-[0_20px_50px_-20px_hsl(250_40%_20%/0.45)]",
+          "animate-pop z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-[0_20px_50px_-20px_hsl(var(--ink)/0.45)]",
           className,
         )}
         {...props}

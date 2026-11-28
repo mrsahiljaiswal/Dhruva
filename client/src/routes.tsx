@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { ErrorState } from "@/components/states/error-state";
 import { Spinner } from "@/components/states/spinner";
+import { BackLink } from "@/components/ui/back-link";
 import { homeFor } from "@/features/auth/home";
 import { useAuth } from "@/features/auth/auth-context";
 import { AcceptInvitePage, ChangePasswordPage, ForgotPasswordPage, LoginPage, ResetPasswordPage } from "@/features/auth/pages";
@@ -114,7 +115,15 @@ export function AppRoutes() {
           <Route path="admin/resources/new" element={<RequireRole role="ADMIN"><ResourceEditorPage /></RequireRole>} />
           <Route path="admin/resources/:id" element={<RequireRole role="ADMIN"><ResourceDetailPage /></RequireRole>} />
           <Route path="admin/resources/:id/edit" element={<RequireRole role="ADMIN"><ResourceEditorPage /></RequireRole>} />
-          <Route path="*" element={<ErrorState title="Page not found" description="That page does not exist." />} />
+          <Route
+            path="*"
+            element={
+              <div className="space-y-4">
+                <BackLink to="/" label="Back to dashboard" />
+                <ErrorState title="Page not found" description="That page does not exist." />
+              </div>
+            }
+          />
         </Route>
       </Route>
     </Routes>

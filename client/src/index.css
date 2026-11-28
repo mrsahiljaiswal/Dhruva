@@ -24,6 +24,23 @@
     --input: 32 18% 86%;
     --ring: 250 72% 46%;
     --radius: 0.9rem;
+    --ink: 248 42% 15%;
+    --ink-deep: 250 45% 10%;
+    --glow: 250 85% 86%;
+    --wash: 250 80% 92%;
+    --dots: 250 30% 40%;
+  }
+
+  [data-theme="mentor"] {
+    --primary: 173 80% 27%;
+    --ring: 173 80% 27%;
+    --secondary: 168 45% 94%;
+    --secondary-foreground: 175 60% 20%;
+    --ink: 190 55% 11%;
+    --ink-deep: 192 60% 7%;
+    --glow: 160 75% 75%;
+    --wash: 165 65% 88%;
+    --dots: 180 35% 30%;
   }
 
   * {
@@ -33,9 +50,9 @@
   body {
     @apply bg-background font-sans text-foreground antialiased;
     background-image:
-      radial-gradient(900px 420px at 100% -10%, hsl(250 80% 92% / 0.85), transparent 60%),
+      radial-gradient(900px 420px at 100% -10%, hsl(var(--wash) / 0.85), transparent 60%),
       radial-gradient(700px 380px at -10% 10%, hsl(28 95% 92% / 0.9), transparent 55%),
-      radial-gradient(hsl(250 30% 40% / 0.13) 1px, transparent 1px);
+      radial-gradient(hsl(var(--dots) / 0.13) 1px, transparent 1px);
     background-size: auto, auto, 22px 22px;
     background-attachment: fixed;
   }
@@ -64,6 +81,10 @@ select:not([multiple]) {
   background-repeat: no-repeat;
   background-size: 1rem;
   padding-right: 2.5rem;
+}
+
+[data-theme="mentor"] select:not([multiple]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230c7a6e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 select option {

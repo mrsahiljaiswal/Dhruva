@@ -1,5 +1,5 @@
 import { KeyRound, LogOut, Menu } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Outlet, useNavigate } from "react-router-dom";
 import { CircuitLines, DhruvaMark } from "@/components/art/code-art";
 import { SidebarNav } from "@/components/sidebar-nav";
@@ -32,17 +32,29 @@ export function AppLayout() {
   const navigate = useNavigate();
   const initial = user?.name?.trim().charAt(0).toUpperCase() ?? "D";
 
+  useEffect(() => {
+    const root = document.documentElement;
+    if (user?.role === "MENTOR") {
+      root.dataset.theme = "mentor";
+    } else {
+      delete root.dataset.theme;
+    }
+    return () => {
+      delete root.dataset.theme;
+    };
+  }, [user?.role]);
+
   return (
     <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50">
         Skip to content
       </a>
-      <aside className="bg-grid-dark fixed inset-y-0 hidden w-72 flex-col overflow-hidden bg-[hsl(248_42%_14%)] text-white md:flex">
-        <CircuitLines className="pointer-events-none absolute -left-10 bottom-0 w-[420px] text-violet-300/15" />
+      <aside className="bg-grid-dark fixed inset-y-0 hidden w-72 flex-col overflow-hidden bg-[hsl(var(--ink))] text-white md:flex">
+        <CircuitLines className="pointer-events-none absolute -left-10 bottom-0 w-[420px] text-[hsl(var(--glow)/0.15)]" />
         <div className="relative px-5 py-6">
           <div className="flex items-center gap-3">
             <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/10 ring-1 ring-white/15">
-              <DhruvaMark className="h-7 w-7 text-violet-200" />
+              <DhruvaMark className="h-7 w-7 text-[hsl(var(--glow))]" />
             </span>
             <div>
               <p className="font-serif text-2xl leading-none">Dhruva</p>

@@ -13,7 +13,7 @@ export function StudentDashboard() {
 
   return (
     <section className="space-y-8">
-      <div className="bg-grid-dark relative overflow-hidden rounded-3xl bg-[hsl(248_42%_15%)] px-6 py-8 text-white shadow-card sm:px-8">
+      <div className="bg-grid-dark relative overflow-hidden rounded-3xl bg-[hsl(var(--ink))] px-6 py-8 text-white shadow-card sm:px-8">
         <CircuitLines className="pointer-events-none absolute -bottom-10 -left-10 w-96 text-violet-300/15" />
         <div className="absolute -right-10 -top-16 h-56 w-56 rounded-full bg-violet-500/30 blur-3xl" />
         <div className="relative flex flex-wrap items-center justify-between gap-6">
