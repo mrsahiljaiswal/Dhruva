@@ -13,6 +13,7 @@ import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { ErrorState } from "@/components/states/error-state";
 import { CircuitLines, CodeWindow, DhruvaMark } from "@/components/art/code-art";
 import { Spinner } from "@/components/states/spinner";
+import { BackLink } from "@/components/ui/back-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -37,7 +38,7 @@ function AuthScreen({ title, children }: { title: string; children: ReactNode })
   }
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.1fr_0.9fr]">
-      <section className="bg-grid-dark relative hidden overflow-hidden bg-[hsl(248_42%_14%)] text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
+      <section className="bg-grid-dark relative hidden overflow-hidden bg-[hsl(var(--ink))] text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
         <CircuitLines className="pointer-events-none absolute -right-16 bottom-0 w-[520px] text-violet-300/20" />
         <div className="absolute -left-24 top-1/3 h-72 w-72 rounded-full bg-violet-500/25 blur-3xl" />
         <div className="relative flex items-center gap-3">
@@ -241,13 +242,17 @@ export function ChangePasswordPage() {
   });
 
   return (
-    <section className="mx-auto max-w-md space-y-4">
-      <h1 className="text-4xl">Change password</h1>
+    <section className="mx-auto max-w-md space-y-5">
+      <BackLink to="/" label="Back to dashboard" />
+      <div>
+        <p className="font-mono text-xs text-primary">$ passwd</p>
+        <h1 className="mt-1 text-4xl">Change password</h1>
+      </div>
       {done ? (
-        <p>Password updated.</p>
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Password updated.</p>
       ) : (
         <form
-          className="space-y-4"
+          className="space-y-4 rounded-2xl border bg-card p-6 shadow-card"
           onSubmit={form.handleSubmit(async (values) => {
             setMessage(null);
             try {

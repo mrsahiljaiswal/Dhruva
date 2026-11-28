@@ -28,7 +28,7 @@ export function CodeWindow({ lines = DAY_ONE, title = "day_01.ts", className }: 
     <div
       aria-hidden
       className={cn(
-        "overflow-hidden rounded-2xl border border-white/10 bg-[hsl(250_45%_9%)]/90 font-mono text-[13px] leading-6 shadow-2xl backdrop-blur",
+        "overflow-hidden rounded-2xl border border-white/10 bg-[hsl(var(--ink-deep)/0.9)] font-mono text-[13px] leading-6 shadow-2xl backdrop-blur",
         className,
       )}
     >
@@ -110,7 +110,7 @@ export function StarGraph({ className }: { className?: string }) {
         ))}
       </g>
       {NODES.map(([x, y]) => (
-        <circle key={`node-${x}`} cx={x} cy={y} r="6" className="fill-[hsl(248_42%_18%)]" stroke="currentColor" strokeWidth="2" />
+        <circle key={`node-${x}`} cx={x} cy={y} r="6" className="fill-[hsl(var(--ink))]" stroke="currentColor" strokeWidth="2" />
       ))}
       <path
         d="M125 78 L132 98 L152 105 L132 112 L125 132 L118 112 L98 105 L118 98 Z"
@@ -140,11 +140,11 @@ export function DhruvaMark({ className }: { className?: string }) {
 export function TerminalArt({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 140 90" fill="none" aria-hidden className={className}>
-      <rect x="1" y="1" width="138" height="88" rx="12" className="fill-[hsl(250_45%_12%)]" />
+      <rect x="1" y="1" width="138" height="88" rx="12" className="fill-[hsl(var(--ink-deep))]" />
       <circle cx="16" cy="15" r="3.5" className="fill-rose-400/80" />
       <circle cx="28" cy="15" r="3.5" className="fill-amber-300/80" />
       <circle cx="40" cy="15" r="3.5" className="fill-emerald-400/80" />
-      <path d="M18 44 L28 52 L18 60" stroke="hsl(250 90% 80%)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M18 44 L28 52 L18 60" className="stroke-[hsl(var(--glow))]" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
       <rect x="36" y="56" width="16" height="4" rx="2" className="caret fill-white/80" />
       <rect x="18" y="72" width="60" height="4" rx="2" className="fill-white/15" />
     </svg>

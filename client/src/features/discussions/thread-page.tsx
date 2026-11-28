@@ -234,7 +234,7 @@ export function ThreadPage() {
         <div className="mt-5 space-y-4">
           <MarkdownBody source={thread.body} />
           {thread.codeSnippet ? (
-            <div className="overflow-hidden rounded-2xl border border-white/10 bg-[hsl(250_45%_10%)]">
+            <div className="overflow-hidden rounded-2xl border border-white/10 bg-[hsl(var(--ink-deep))]">
               <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-2">
                 <span className="h-2.5 w-2.5 rounded-full bg-rose-400/80" />
                 <span className="h-2.5 w-2.5 rounded-full bg-amber-300/80" />
@@ -296,7 +296,7 @@ export function ThreadPage() {
         <ul className="space-y-4">{topLevel.map((comment) => commentBlock(comment, false))}</ul>
 
         <form
-          className="sticky bottom-4 rounded-2xl border bg-card/95 p-4 shadow-[0_20px_50px_-25px_hsl(250_40%_20%/0.5)] backdrop-blur"
+          className="sticky bottom-4 rounded-2xl border bg-card/95 p-4 shadow-[0_20px_50px_-25px_hsl(var(--ink)/0.5)] backdrop-blur"
           onSubmit={(event) => {
             event.preventDefault();
             const parent = replyTo?.id ?? null;

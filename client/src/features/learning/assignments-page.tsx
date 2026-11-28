@@ -21,6 +21,7 @@ import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/features/auth/auth-context";
 import { listResources } from "@/features/resources/api";
+import { NativeSelect } from "@/components/ui/native-select";
 import { ApiError, archiveAssignment, createAssignment, listAssignmentDefinitions, publishAssignment } from "./api";
 
 function formError(errors: Record<string, unknown>): string | null {
@@ -151,7 +152,7 @@ export function AssignmentsPage() {
             onClick={() => setView(status)}
             className={cn(
               "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
-              view === status ? "bg-[hsl(248_42%_15%)] text-white" : "text-muted-foreground hover:text-foreground",
+              view === status ? "bg-[hsl(var(--ink))] text-white" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {STATUS_LABEL[status]} <span className="ml-1 font-mono text-xs opacity-70">{counts[status]}</span>
@@ -292,28 +293,28 @@ export function AssignmentsPage() {
               </label>
               <label className="space-y-1 text-sm">
                 <span>Priority</span>
-                <select className={selectClass} {...form.register("priority")}>
+                <NativeSelect className={selectClass} {...form.register("priority")}>
                   {PRIORITIES.map((priority) => (
                     <option key={priority} value={priority}>
                       {priority.charAt(0) + priority.slice(1).toLowerCase()}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </label>
             </div>
             <label className="space-y-1 text-sm">
               <span>How it will be submitted</span>
-              <select className={selectClass} {...form.register("submissionType")}>
+              <NativeSelect className={selectClass} {...form.register("submissionType")}>
                 {SUBMISSION_TYPES.map((type) => (
                   <option key={type} value={type}>
                     {SUBMISSION_LABEL[type]}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             <label className="space-y-1 text-sm">
               <span>Reading</span>
-              <select
+              <NativeSelect
                 className={selectClass}
                 value={form.watch("resourceId") ?? ""}
                 onChange={(event) => form.setValue("resourceId", event.target.value || null)}
@@ -324,11 +325,11 @@ export function AssignmentsPage() {
                     {resource.title}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             <label className="space-y-1 text-sm">
               <span>Who receives it</span>
-              <select
+              <NativeSelect
                 className={selectClass}
                 value={targetType}
                 onChange={(event) => {
@@ -343,12 +344,12 @@ export function AssignmentsPage() {
                 {isAdmin ? <option value="MENTOR_GROUP">A mentor's students</option> : null}
                 <option value="INDIVIDUAL">Chosen students</option>
                 {isAdmin ? null : <option value="MENTOR_GROUP">All of my students</option>}
-              </select>
+              </NativeSelect>
             </label>
             {targetType === "COHORT" || targetType === "BRANCH" ? (
               <label className="space-y-1 text-sm">
                 <span>Cohort</span>
-                <select
+                <NativeSelect
                   className={selectClass}
                   value={form.watch("targetIds")[0] ?? ""}
                   onChange={(event) => form.setValue("targetIds", event.target.value ? [event.target.value] : [])}
@@ -359,7 +360,7 @@ export function AssignmentsPage() {
                       {cohort.name}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </label>
             ) : null}
             {targetType === "BRANCH" ? (
@@ -388,7 +389,7 @@ export function AssignmentsPage() {
             {targetType === "MENTOR_GROUP" && isAdmin ? (
               <label className="space-y-1 text-sm">
                 <span>Mentor</span>
-                <select
+                <NativeSelect
                   className={selectClass}
                   value={form.watch("targetIds")[0] ?? ""}
                   onChange={(event) => form.setValue("targetIds", event.target.value ? [event.target.value] : [])}
@@ -399,7 +400,7 @@ export function AssignmentsPage() {
                       {mentor.name}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </label>
             ) : null}
             {targetType === "MENTOR_GROUP" && !isAdmin ? (

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { PageHero, heroButton, heroGhostButton } from "@/components/ui/page-hero";
 import { EmptyState } from "@/components/states/empty-state";
 import { useAuth } from "@/features/auth/auth-context";
+import { NativeSelect } from "@/components/ui/native-select";
 import { ApiError, createAssessment, createQuestion, listAssessments, listQuestions, publishAssessment, startAttempt } from "./api";
 
 function attemptPath(role: Role, id: string): string {
@@ -218,13 +219,13 @@ function StaffAssessments() {
               </label>
               <label className="space-y-1 text-sm">
                 <span>Type</span>
-                <select className={selectClass} value={type} onChange={(event) => setType(event.target.value as QuestionType)}>
+                <NativeSelect className={selectClass} value={type} onChange={(event) => setType(event.target.value as QuestionType)}>
                   <option value="MCQ">Multiple choice</option>
                   <option value="MULTI_SELECT">Multiple select</option>
                   <option value="TRUE_FALSE">True or false</option>
                   <option value="SHORT_ANSWER">Short answer</option>
                   <option value="CODING">Coding</option>
-                </select>
+                </NativeSelect>
               </label>
               {type === "MCQ" || type === "MULTI_SELECT" ? (
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -235,11 +236,11 @@ function StaffAssessments() {
               {type === "MCQ" || type === "TRUE_FALSE" || type === "MULTI_SELECT" ? (
                 <label className="space-y-1 text-sm">
                   <span>Correct option</span>
-                  <select className={selectClass} value={correct} onChange={(event) => setCorrect(event.target.value)}>
+                  <NativeSelect className={selectClass} value={correct} onChange={(event) => setCorrect(event.target.value)}>
                     {type === "TRUE_FALSE" ? <option value="true">True</option> : <option value="a">A</option>}
                     {type === "TRUE_FALSE" ? <option value="false">False</option> : <option value="b">B</option>}
                     {type === "MULTI_SELECT" ? <option value="both">Both</option> : null}
-                  </select>
+                  </NativeSelect>
                 </label>
               ) : null}
               {type === "SHORT_ANSWER" || type === "CODING" ? (
@@ -314,10 +315,10 @@ function StaffAssessments() {
               {isAdmin ? (
                 <label className="space-y-1 text-sm">
                   <span>Cohort</span>
-                  <select className={selectClass} value={cohortId} onChange={(event) => setCohortId(event.target.value)}>
+                  <NativeSelect className={selectClass} value={cohortId} onChange={(event) => setCohortId(event.target.value)}>
                     <option value="">Choose a cohort</option>
                     {cohorts.map((cohort) => <option key={cohort.id} value={cohort.id}>{cohort.name}</option>)}
-                  </select>
+                  </NativeSelect>
                 </label>
               ) : (
                 <fieldset className="space-y-2">

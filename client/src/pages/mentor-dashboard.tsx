@@ -162,7 +162,7 @@ export function MentorDashboard() {
                     <span className="font-mono">{pct === null ? "no work yet" : `${pct}%`}</span>
                   </div>
                   <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
-                    <div className="h-full rounded-full bg-gradient-to-r from-primary to-violet-400" style={{ width: `${pct ?? 0}%` }} />
+                    <div className="h-full rounded-full bg-gradient-to-r from-primary to-[hsl(var(--glow))]" style={{ width: `${pct ?? 0}%` }} />
                   </div>
                 </div>
 

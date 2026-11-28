@@ -15,8 +15,8 @@ export function PageHero({
   children?: ReactNode;
 }) {
   return (
-    <header className="bg-grid-dark relative overflow-hidden rounded-3xl bg-[hsl(248_42%_15%)] px-6 py-7 text-white shadow-card sm:px-8">
-      <CircuitLines className="pointer-events-none absolute -right-10 -top-6 w-80 text-violet-300/15" />
+    <header className="bg-grid-dark relative overflow-hidden rounded-3xl bg-[hsl(var(--ink))] px-6 py-7 text-white shadow-card sm:px-8">
+      <CircuitLines className="pointer-events-none absolute -right-10 -top-6 w-80 text-[hsl(var(--glow)/0.15)]" />
       <div className="relative flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="font-mono text-xs text-emerald-300">{kicker}</p>

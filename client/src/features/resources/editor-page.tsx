@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/features/auth/auth-context";
 import { cn } from "@/lib/utils";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   archiveResource,
   createResource,
@@ -356,13 +357,13 @@ export function ResourceEditorPage() {
         <aside className="space-y-5 lg:sticky lg:top-20">
           <label className="block space-y-2">
             <span className={label}>Kind</span>
-            <select className={fieldClass} {...form.register("type")} disabled={archived}>
+            <NativeSelect className={fieldClass} {...form.register("type")} disabled={archived}>
               {RESOURCE_TYPES.map((item) => (
                 <option key={item} value={item}>
                   {TYPE_LABELS[item]}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <div className="space-y-2">
             <p className={label}>Difficulty</p>
@@ -431,7 +432,7 @@ export function ResourceEditorPage() {
               {user.role === "ADMIN" ? (
                 <label className="block space-y-2">
                   <span className={label}>Who can read this</span>
-                  <select
+                  <NativeSelect
                     className={fieldClass}
                     value={visibility}
                     onChange={(event) => {
@@ -450,7 +451,7 @@ export function ResourceEditorPage() {
                               : "Named students"}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </label>
               ) : (
                 <div className="flex flex-col gap-2 text-sm">

@@ -14,6 +14,7 @@ import { toast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/auth-context";
 import { clockTime, timeAgo } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   ApiError,
   listConversations,
@@ -241,14 +242,14 @@ export function MessagesPage() {
                   }
                 }}
               >
-                <select aria-label="Assigned student" className={selectClass} value={studentId} onChange={(event) => setStudentId(event.target.value)}>
+                <NativeSelect aria-label="Assigned student" className={selectClass} value={studentId} onChange={(event) => setStudentId(event.target.value)}>
                   <option value="">Choose a student</option>
                   {students.map((student) => (
                     <option key={student.id} value={student.id}>
                       {student.name}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
                 <Button type="submit" className="w-full" disabled={saving || !studentId}>
                   Message student
                 </Button>
@@ -310,7 +311,11 @@ export function MessagesPage() {
               <div>
                 <TerminalArt className="mx-auto mb-4 h-20 w-32" />
                 <p className="font-serif text-xl font-semibold">Pick a conversation</p>
-                <p className="mt-1 text-sm text-muted-foreground">Or start one with your mentor. No question is too small.</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {user?.role === "STUDENT"
+                    ? "Or start one with your mentor. No question is too small."
+                    : "Or choose a student above and say hello. A quick check-in goes a long way."}
+                </p>
               </div>
             </div>
           ) : (
@@ -325,7 +330,7 @@ export function MessagesPage() {
                   <p className="text-xs text-muted-foreground">{typing ? "typing…" : subtitleFor(current, user.id)}</p>
                 </div>
               </header>
-              <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[radial-gradient(hsl(250_30%_40%/0.08)_1px,transparent_1px)] px-4 py-5 [background-size:18px_18px]">
+              <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[radial-gradient(hsl(var(--ink)/0.08)_1px,transparent_1px)] px-4 py-5 [background-size:18px_18px]">
                 {!messages ? <Spinner /> : null}
                 {messages && ordered.length === 0 ? (
                   <p className="py-10 text-center text-sm text-muted-foreground">Say hello. Your first message starts the conversation.</p>

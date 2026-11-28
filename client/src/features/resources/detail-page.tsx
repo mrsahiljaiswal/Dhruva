@@ -96,8 +96,8 @@ export function ResourceDetailPage() {
           </Button>
         ) : null}
       </div>
-      <header className="bg-grid-dark relative overflow-hidden rounded-3xl bg-[hsl(248_42%_15%)] px-6 py-8 text-white shadow-card sm:px-8">
-        <CircuitLines className="pointer-events-none absolute -right-12 -top-8 w-80 text-violet-300/15" />
+      <header className="bg-grid-dark relative overflow-hidden rounded-3xl bg-[hsl(var(--ink))] px-6 py-8 text-white shadow-card sm:px-8">
+        <CircuitLines className="pointer-events-none absolute -right-12 -top-8 w-80 text-[hsl(var(--glow)/0.15)]" />
         <div className="relative space-y-3">
           <p className="font-mono text-xs uppercase tracking-wider text-emerald-300">{resource.topic}</p>
           <h1 className="text-4xl">{resource.title}</h1>

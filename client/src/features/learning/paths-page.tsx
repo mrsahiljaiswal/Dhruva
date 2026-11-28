@@ -27,6 +27,7 @@ function formError(errors: Record<string, unknown>): string | null {
 }
 
 import { selectClass } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
 
 type Summary = Awaited<ReturnType<typeof listLearningPaths>>[number];
 
@@ -116,14 +117,14 @@ export function PathsPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="space-y-1 text-sm">
                 <span>Cohort</span>
-                <select className={selectClass} {...form.register("cohortId")}>
+                <NativeSelect className={selectClass} {...form.register("cohortId")}>
                   <option value="">Select a cohort</option>
                   {cohorts.map((cohort) => (
                     <option key={cohort.id} value={cohort.id}>
                       {cohort.name}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </label>
               <label className="space-y-1 text-sm">
                 <span>Length in days</span>
@@ -136,14 +137,14 @@ export function PathsPage() {
             </label>
             <label className="space-y-1 text-sm">
               <span>Day 1 reading</span>
-              <select className={selectClass} {...form.register("modules.0.weeks.0.days.0.items.0.refId")}>
+              <NativeSelect className={selectClass} {...form.register("modules.0.weeks.0.days.0.items.0.refId")}>
                 <option value="">Select a resource</option>
                 {resources.map((resource) => (
                   <option key={resource.id} value={resource.id}>
                     {resource.title}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             {formError(form.formState.errors) ? <p className="text-sm text-destructive">{formError(form.formState.errors)}</p> : null}
             {error ? <p className="text-sm text-destructive">{error}</p> : null}
