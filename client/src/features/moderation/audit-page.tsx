@@ -1,10 +1,12 @@
 import type { AuditEntry, LearningActivity } from "@dhruva/shared";
+import { Activity, History, Lock, Search } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState } from "@/components/states/empty-state";
 import { ErrorState } from "@/components/states/error-state";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PageHero } from "@/components/ui/page-hero";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ApiError as ProgressError, studentProgress } from "@/features/analytics/api";
 import { ApiError, auditHistory, listAudit } from "./api";
 
@@ -19,6 +21,12 @@ const fields = [
 
 function presentWhen(value: string) {
   return new Date(value).toLocaleString();
+}
+
+function actionTone(action: string) {
+  if (action.startsWith("security.")) return "bg-rose-50 text-rose-700 ring-rose-200";
+  if (action.startsWith("moderation.")) return "bg-amber-50 text-amber-800 ring-amber-200";
+  return "bg-primary/10 text-primary ring-primary/20";
 }
 
 export function AuditPage() {
@@ -83,37 +91,55 @@ export function AuditPage() {
   }
 
   return (
-    <section className="space-y-8">
-      <div>
-        <h1 className="text-4xl">Audit log</h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Read who did what. The log cannot be edited. Learning activity is kept in a separate record and shown below.
-        </p>
-      </div>
+    <section className="space-y-6">
+      <PageHero
+        kicker="$ git log --all --no-rewrite"
+        title="Audit log"
+        description="Read who did what. The log cannot be edited. Learning activity is kept in a separate record and shown below."
+        actions={
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs">
+            <Lock className="h-3.5 w-3.5" aria-hidden />
+            Append-only
+          </span>
+        }
+      />
       {error ? <ErrorState title="Something went wrong" description={error} /> : null}
-      <form className="grid gap-3 sm:grid-cols-3" onSubmit={(event) => void search(event)}>
-        {fields.map(([key, label]) => (
-          <label key={key} className="space-y-1 text-sm">
-            <span>{label}</span>
-            <Input
-              aria-label={label}
-              type={key === "from" || key === "to" ? "datetime-local" : "text"}
-              value={filters[key]}
-              onChange={(event) => setFilters((current) => ({ ...current, [key]: event.target.value }))}
-            />
-          </label>
-        ))}
-        <div className="flex items-end gap-2">
-          <Button type="submit">Search</Button>
+
+      <form className="rounded-2xl border bg-card p-5 shadow-card" onSubmit={(event) => void search(event)}>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {fields.map(([key, label]) => (
+            <label key={key} className="space-y-1 text-sm">
+              <span>{label}</span>
+              <Input
+                aria-label={label}
+                className={key === "actorId" || key === "subjectId" || key === "action" ? "font-mono" : undefined}
+                placeholder={key === "action" ? "security.access_denied" : key === "subjectType" ? "Report" : undefined}
+                type={key === "from" || key === "to" ? "datetime-local" : "text"}
+                value={filters[key]}
+                onChange={(event) => setFilters((current) => ({ ...current, [key]: event.target.value }))}
+              />
+            </label>
+          ))}
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button type="submit">
+            <Search className="h-4 w-4" aria-hidden />
+            Search
+          </Button>
           <Button type="button" variant="outline" onClick={() => void loadHistory()}>
+            <History className="h-4 w-4" aria-hidden />
             Record history
           </Button>
         </div>
       </form>
+
       {rows && rows.length === 0 ? <EmptyState title="No audit entries" description="Nothing matches these filters." /> : null}
       {rows && rows.length > 0 ? (
-        <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">{total} entries</p>
+        <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
+          <div className="flex items-center justify-between border-b px-5 py-3">
+            <p className="font-semibold">Entries</p>
+            <p className="font-mono text-xs text-muted-foreground">{total} entries</p>
+          </div>
           <Table>
             <TableHeader>
               <TableRow>
@@ -127,53 +153,82 @@ export function AuditPage() {
             <TableBody>
               {rows.map((row) => (
                 <TableRow key={row.id}>
-                  <TableCell>{presentWhen(row.createdAt)}</TableCell>
-                  <TableCell>{row.action}</TableCell>
-                  <TableCell>{row.actorId ?? "System"}</TableCell>
+                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{presentWhen(row.createdAt)}</TableCell>
                   <TableCell>
-                    {row.subjectType}
-                    {row.subjectId ? ` ${row.subjectId}` : ""}
+                    <span className={`rounded-md px-2 py-0.5 font-mono text-xs ring-1 ${actionTone(row.action)}`}>{row.action}</span>
                   </TableCell>
-                  <TableCell>{row.reason ?? ""}</TableCell>
+                  <TableCell className="font-mono text-xs">{row.actorId ?? "System"}</TableCell>
+                  <TableCell className="text-xs">
+                    {row.subjectType}
+                    {row.subjectId ? <span className="font-mono text-muted-foreground"> {row.subjectId}</span> : null}
+                  </TableCell>
+                  <TableCell className="text-sm">{row.reason ?? ""}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         </div>
       ) : null}
+
       {history ? (
-        <div className="space-y-2">
-          <h2 className="text-lg font-semibold">Record history</h2>
+        <div className="rounded-2xl border bg-card p-5 shadow-card">
+          <h2 className="text-xl">Record history</h2>
           {history.length === 0 ? (
-            <EmptyState title="No history" description="This record has no audit entries." />
+            <div className="mt-3">
+              <EmptyState title="No history" description="This record has no audit entries." />
+            </div>
           ) : (
-            <ul className="space-y-2 text-sm">
+            <ol className="mt-4 space-y-3 border-l-2 border-primary/20 pl-5">
               {history.map((row) => (
-                <li key={row.id}>
-                  {presentWhen(row.createdAt)} · {row.action}
-                  {row.reason ? ` · ${row.reason}` : ""}
+                <li key={row.id} className="relative text-sm">
+                  <span aria-hidden className="absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-card bg-primary" />
+                  <span className="block text-xs text-muted-foreground">{presentWhen(row.createdAt)}</span>
+                  <span className="font-mono">{row.action}</span>
+                  {row.reason ? <span className="text-muted-foreground"> · {row.reason}</span> : null}
                 </li>
               ))}
-            </ul>
+            </ol>
           )}
         </div>
       ) : null}
-      <form className="space-y-3" onSubmit={(event) => void loadActivity(event)}>
-        <h2 className="text-lg font-semibold">Learning activity</h2>
-        <p className="text-sm text-muted-foreground">This list is the student's learning events. It is not written into the audit log.</p>
-        <div className="flex flex-wrap gap-2">
-          <Input aria-label="Student id" value={studentId} onChange={(event) => setStudentId(event.target.value)} placeholder="Student id" required />
+
+      <form className="rounded-2xl border bg-card p-5 shadow-card" onSubmit={(event) => void loadActivity(event)}>
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+            <Activity className="h-5 w-5" aria-hidden />
+          </span>
+          <div>
+            <h2 className="text-xl">Learning activity</h2>
+            <p className="text-sm text-muted-foreground">This list is the student's learning events. It is not written into the audit log.</p>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Input
+            aria-label="Student id"
+            className="max-w-sm font-mono"
+            value={studentId}
+            onChange={(event) => setStudentId(event.target.value)}
+            placeholder="Student id"
+            required
+          />
           <Button type="submit">Show activity</Button>
         </div>
-        {activity && activity.length === 0 ? <EmptyState title="No learning activity" description="This student has no learning events yet." /> : null}
+        {activity && activity.length === 0 ? (
+          <div className="mt-4">
+            <EmptyState title="No learning activity" description="This student has no learning events yet." />
+          </div>
+        ) : null}
         {activity && activity.length > 0 ? (
-          <ul className="space-y-1 text-sm">
+          <ol className="mt-5 space-y-3 border-l-2 border-primary/20 pl-5">
             {activity.map((event) => (
-              <li key={`${event.type}-${event.refId}-${event.occurredAt}`}>
-                {presentWhen(event.occurredAt)} · {event.type} · {event.refType}
+              <li key={`${event.type}-${event.refId}-${event.occurredAt}`} className="relative text-sm">
+                <span aria-hidden className="absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-card bg-primary" />
+                <span className="block text-xs text-muted-foreground">{presentWhen(event.occurredAt)}</span>
+                <span className="font-mono font-medium">{event.type}</span>
+                <span className="text-muted-foreground"> · {event.refType}</span>
               </li>
             ))}
-          </ul>
+          </ol>
         ) : null}
       </form>
     </section>

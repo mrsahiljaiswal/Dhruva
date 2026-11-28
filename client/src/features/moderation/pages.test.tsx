@@ -172,8 +172,11 @@ describe("moderation screens", () => {
     expect(await screen.findByRole("heading", { name: "Lab move" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save announcement" })).not.toBeInTheDocument();
 
+    expect(screen.queryByRole("button", { name: "New announcement" })).not.toBeInTheDocument();
+
     mockSession(person("ADMIN", "Grace Hopper"));
     renderAt("/announcements");
+    await userEvent.click(await screen.findByRole("button", { name: "New announcement" }));
     expect(await screen.findByRole("button", { name: "Save announcement" })).toBeInTheDocument();
   });
 
