@@ -1,17 +1,20 @@
 import { BRANCHES, type AnnouncementAudience } from "@dhruva/shared";
+import { CalendarClock, Megaphone, Plus, Users } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/states/empty-state";
 import { ErrorState } from "@/components/states/error-state";
 import { Spinner } from "@/components/states/spinner";
-import { useAuth } from "@/features/auth/auth-context";
-import { ApiError, createAnnouncement, listAnnouncements, updateAnnouncement } from "./api";
-
-import { selectClass } from "@/components/ui/field";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { selectClass, textareaClass } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { PageHero, heroButton } from "@/components/ui/page-hero";
+import { toast } from "@/components/ui/toast";
+import { useAuth } from "@/features/auth/auth-context";
+import { timeAgo } from "@/lib/time";
+import { ApiError, createAnnouncement, listAnnouncements, updateAnnouncement } from "./api";
 
 function toIso(value: string): string | undefined {
   if (!value) {
@@ -24,10 +27,24 @@ function toIso(value: string): string | undefined {
   return parsed.toISOString();
 }
 
+const AUDIENCE_LABEL: Record<AnnouncementAudience, string> = {
+  ALL: "Everyone",
+  COHORT: "Cohort",
+  BRANCH: "Branch",
+  MENTOR_GROUP: "Mentor group",
+};
+
+const STATUS_TONE: Record<string, string> = {
+  PUBLISHED: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  SCHEDULED: "border-sky-200 bg-sky-50 text-sky-800",
+  EXPIRED: "bg-muted text-muted-foreground",
+};
+
 export function AnnouncementsPage() {
   const { user, listCohorts, listPeople } = useAuth();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listAnnouncements>> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [audience, setAudience] = useState<AnnouncementAudience>("ALL");
@@ -37,7 +54,8 @@ export function AnnouncementsPage() {
   const [cohorts, setCohorts] = useState<{ id: string; name: string }[]>([]);
   const [mentors, setMentors] = useState<{ id: string; name: string }[]>([]);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [composing, setComposing] = useState(false);
+  const isAdmin = user?.role === "ADMIN";
 
   async function reload() {
     const next = await listAnnouncements();
@@ -69,8 +87,7 @@ export function AnnouncementsPage() {
   async function publish(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
-    setNotice(null);
-    setError(null);
+    setFormError(null);
     try {
       await createAnnouncement({
         title,
@@ -85,10 +102,11 @@ export function AnnouncementsPage() {
       setTargets([]);
       setPublishAt("");
       setExpiresAt("");
-      setNotice("The announcement was saved.");
+      setComposing(false);
+      toast.success("The announcement was saved.");
       await reload();
     } catch (caught: unknown) {
-      setError(caught instanceof ApiError ? caught.message : "The announcement could not be saved.");
+      setFormError(caught instanceof ApiError ? caught.message : "The announcement could not be saved.");
     } finally {
       setSaving(false);
     }
@@ -98,6 +116,7 @@ export function AnnouncementsPage() {
     setError(null);
     try {
       await updateAnnouncement(id, { expireNow: true });
+      toast.success("The announcement was expired.");
       await reload();
     } catch (caught: unknown) {
       setError(caught instanceof ApiError ? caught.message : "The announcement could not be expired.");
@@ -122,29 +141,94 @@ export function AnnouncementsPage() {
 
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-4xl">Announcements</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Messages published to you, a cohort, a branch, or a mentor group.</p>
-      </div>
+      <PageHero
+        kicker="$ wall --broadcast"
+        title="Announcements"
+        description="Messages published to you, a cohort, a branch, or a mentor group."
+        actions={
+          isAdmin ? (
+            <Button type="button" className={heroButton} onClick={() => setComposing(true)}>
+              <Plus className="h-4 w-4" aria-hidden />
+              New announcement
+            </Button>
+          ) : null
+        }
+      />
       {error ? <ErrorState title="Something went wrong" description={error} /> : null}
-      {notice ? <p className="text-sm text-muted-foreground">{notice}</p> : null}
-      {user?.role === "ADMIN" ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>New announcement</CardTitle>
-            <CardDescription>Publish it now, or set a time. It leaves the list after it expires.</CardDescription>
-          </CardHeader>
-          <CardContent>
+
+      {rows.length === 0 ? (
+        <EmptyState
+          title="No announcements"
+          description="Nothing is published for you right now."
+          action={
+            isAdmin ? (
+              <Button type="button" onClick={() => setComposing(true)}>
+                <Plus className="h-4 w-4" aria-hidden />
+                New announcement
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <ul className="space-y-4">
+          {rows.map((row) => (
+            <li key={row.id} className="animate-rise rounded-2xl border bg-card p-5 shadow-card">
+              <div className="flex items-start gap-4">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                  <Megaphone className="h-5 w-5" aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-serif text-xl font-semibold">{row.title}</h3>
+                    <Badge className={STATUS_TONE[row.status] ?? ""}>{row.status.charAt(0) + row.status.slice(1).toLowerCase()}</Badge>
+                  </div>
+                  <div className="mt-1 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1">
+                      <Users className="h-3.5 w-3.5" aria-hidden />
+                      {AUDIENCE_LABEL[row.audience] ?? row.audience}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1" title={new Date(row.publishAt).toLocaleString()}>
+                      <CalendarClock className="h-3.5 w-3.5" aria-hidden />
+                      {timeAgo(row.publishAt)}
+                    </span>
+                  </div>
+                  <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{row.body}</p>
+                  {isAdmin && row.status !== "EXPIRED" ? (
+                    <Button type="button" size="sm" variant="outline" className="mt-4" onClick={() => void expire(row.id)}>
+                      Expire now
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {isAdmin ? (
+        <Dialog open={composing} onOpenChange={setComposing}>
+          <DialogContent className="max-w-xl">
+            <DialogHeader>
+              <p className="font-mono text-xs text-primary">echo "..." | wall</p>
+              <DialogTitle>New announcement</DialogTitle>
+              <p className="text-sm text-muted-foreground">Publish it now, or set a time. It leaves the list after it expires.</p>
+            </DialogHeader>
             <form className="space-y-3" onSubmit={(event) => void publish(event)}>
-              <Input aria-label="Title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Title" required />
-              <textarea
-                aria-label="Announcement"
-                className="min-h-28 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm"
-                value={body}
-                onChange={(event) => setBody(event.target.value)}
-                placeholder="What people should know"
-                required
-              />
+              <label className="block space-y-1 text-sm">
+                <span>Title</span>
+                <Input aria-label="Title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Lab moves to Block C" required />
+              </label>
+              <label className="block space-y-1 text-sm">
+                <span>Message</span>
+                <textarea
+                  aria-label="Announcement"
+                  className={textareaClass}
+                  value={body}
+                  onChange={(event) => setBody(event.target.value)}
+                  placeholder="What people should know"
+                  required
+                />
+              </label>
               <label className="block space-y-1 text-sm">
                 <span>Audience</span>
                 <NativeSelect
@@ -163,14 +247,19 @@ export function AnnouncementsPage() {
                 </NativeSelect>
               </label>
               {choices.length > 0 ? (
-                <fieldset className="space-y-1">
+                <fieldset className="space-y-2">
                   <legend className="text-sm">Who should see it</legend>
-                  {choices.map((choice) => (
-                    <label key={choice.id} className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" checked={targets.includes(choice.id)} onChange={() => toggle(choice.id)} />
-                      {choice.name}
-                    </label>
-                  ))}
+                  <div className="flex flex-wrap gap-2">
+                    {choices.map((choice) => (
+                      <label
+                        key={choice.id}
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-full border bg-background px-3 py-1.5 text-sm transition-colors hover:border-primary/40 has-[:checked]:border-primary/40 has-[:checked]:bg-primary/10 has-[:checked]:text-primary"
+                      >
+                        <input type="checkbox" className="sr-only" checked={targets.includes(choice.id)} onChange={() => toggle(choice.id)} />
+                        {choice.name}
+                      </label>
+                    ))}
+                  </div>
                 </fieldset>
               ) : null}
               <div className="grid gap-3 sm:grid-cols-2">
@@ -183,42 +272,19 @@ export function AnnouncementsPage() {
                   <Input aria-label="Expires at" type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} />
                 </label>
               </div>
-              <Button type="submit" disabled={saving}>
-                {saving ? "Saving" : "Save announcement"}
-              </Button>
+              {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="ghost" onClick={() => setComposing(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={saving}>
+                  {saving ? "Saving" : "Save announcement"}
+                </Button>
+              </div>
             </form>
-          </CardContent>
-        </Card>
+          </DialogContent>
+        </Dialog>
       ) : null}
-      {rows.length === 0 ? (
-        <EmptyState title="No announcements" description="Nothing is published for you right now." />
-      ) : (
-        <ul className="space-y-3">
-          {rows.map((row) => (
-            <li key={row.id}>
-              <Card>
-                <CardHeader>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <CardTitle>{row.title}</CardTitle>
-                    <Badge>{row.status}</Badge>
-                  </div>
-                  <CardDescription>
-                    {row.audience === "ALL" ? "Everyone" : row.audience} · {new Date(row.publishAt).toLocaleString()}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <p className="whitespace-pre-wrap text-sm">{row.body}</p>
-                  {user?.role === "ADMIN" && row.status !== "EXPIRED" ? (
-                    <Button type="button" variant="outline" onClick={() => void expire(row.id)}>
-                      Expire now
-                    </Button>
-                  ) : null}
-                </CardContent>
-              </Card>
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }

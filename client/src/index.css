@@ -43,6 +43,18 @@
     --dots: 180 35% 30%;
   }
 
+  [data-theme="admin"] {
+    --primary: 14 78% 44%;
+    --ring: 14 78% 44%;
+    --secondary: 24 70% 95%;
+    --secondary-foreground: 16 60% 26%;
+    --ink: 222 28% 13%;
+    --ink-deep: 224 32% 8%;
+    --glow: 32 95% 70%;
+    --wash: 26 90% 89%;
+    --dots: 20 25% 35%;
+  }
+
   * {
     @apply border-border;
   }
@@ -85,6 +97,10 @@ select:not([multiple]) {
 
 [data-theme="mentor"] select:not([multiple]) {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230c7a6e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+[data-theme="admin"] select:not([multiple]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c8461f' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 select option {

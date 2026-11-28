@@ -36,6 +36,8 @@ export function AppLayout() {
     const root = document.documentElement;
     if (user?.role === "MENTOR") {
       root.dataset.theme = "mentor";
+    } else if (user?.role === "ADMIN") {
+      root.dataset.theme = "admin";
     } else {
       delete root.dataset.theme;
     }

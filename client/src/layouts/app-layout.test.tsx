@@ -145,10 +145,12 @@ describe("application shell", () => {
   });
 
   it("shows the invite form to an admin", async () => {
+    const user = userEvent.setup();
     mockSession(person("ADMIN", "Grace Hopper"));
     renderAt("/admin/dashboard");
+    expect(await screen.findByText("Invite from this page")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Invite user" }));
     expect(await screen.findByRole("heading", { name: "Invite a user" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send invite" })).toBeInTheDocument();
-    expect(screen.getByText("Invite from this page")).toBeInTheDocument();
   });
 });

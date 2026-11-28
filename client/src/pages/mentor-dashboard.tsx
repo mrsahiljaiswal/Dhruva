@@ -1,5 +1,5 @@
 import type { MentorAnalytics } from "@dhruva/shared";
-import { ArrowRight, ClipboardCheck, GraduationCap, HelpCircle, Library, MessageCircle, Users, type LucideIcon } from "lucide-react";
+import { ClipboardCheck, GraduationCap, HelpCircle, Library, MessageCircle, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiStatus } from "@/components/api-status";
@@ -7,6 +7,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHero, heroButton, heroGhostButton } from "@/components/ui/page-hero";
+import { Shortcut } from "@/components/ui/shortcut";
 import { EmptyState } from "@/components/states/empty-state";
 import { mentorAnalytics } from "@/features/analytics/api";
 import { IndicatorBadge } from "@/features/analytics/progress-panel";
@@ -30,24 +31,6 @@ function Stat({ icon: Icon, label, value }: { icon: LucideIcon; label: string; v
       </div>
       <p className="mt-1 font-serif text-3xl font-semibold">{value}</p>
     </div>
-  );
-}
-
-function Shortcut({ to, icon: Icon, title, hint }: { to: string; icon: LucideIcon; title: string; hint: string }) {
-  return (
-    <Link
-      to={to}
-      className="group flex items-center gap-3 rounded-2xl border bg-card p-4 shadow-card transition-all hover:-translate-y-0.5 hover:border-primary/40"
-    >
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-        <Icon className="h-5 w-5" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold">{title}</span>
-        <span className="block text-xs text-muted-foreground">{hint}</span>
-      </span>
-      <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden />
-    </Link>
   );
 }
 
