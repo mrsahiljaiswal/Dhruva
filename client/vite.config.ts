@@ -16,6 +16,12 @@ export default defineConfig({
       "/socket.io": { target: "http://localhost:4000", ws: true },
     },
   },
+  preview: {
+    proxy: {
+      "/api": process.env.E2E_API_ORIGIN ?? "http://127.0.0.1:4010",
+      "/socket.io": { target: process.env.E2E_API_ORIGIN ?? "http://127.0.0.1:4010", ws: true },
+    },
+  },
   test: {
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",

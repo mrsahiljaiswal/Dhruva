@@ -1,0 +1,54 @@
+name: Deploy smoke
+
+# Staging and production use separate GitHub environments, so their secrets never mix.
+# Set repository variable DEPLOY_ENABLED to true before this runs on main.
+# Each environment needs APP_URL, an optional DEPLOY_HOOK, and smoke accounts:
+# SMOKE_ADMIN_EMAIL, SMOKE_ADMIN_PASSWORD, SMOKE_MENTOR_EMAIL, SMOKE_MENTOR_PASSWORD,
+# SMOKE_STUDENT_EMAIL, SMOKE_STUDENT_PASSWORD.
+# Require the CI workflow on main before merge. That setting lives in branch protection.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: github.event_name == 'workflow_dispatch' || vars.DEPLOY_ENABLED == 'true'
+    name: ${{ matrix.environment }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [staging, production]
+    environment: ${{ matrix.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Deploy hook
+        env:
+          DEPLOY_HOOK: ${{ secrets.DEPLOY_HOOK }}
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "No DEPLOY_HOOK for this environment. Checking the current APP_URL."
+          else
+            curl --fail --silent --show-error --request POST "$DEPLOY_HOOK"
+          fi
+      - name: Ready and smoke login
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          SMOKE_ADMIN_EMAIL: ${{ secrets.SMOKE_ADMIN_EMAIL }}
+          SMOKE_ADMIN_PASSWORD: ${{ secrets.SMOKE_ADMIN_PASSWORD }}
+          SMOKE_MENTOR_EMAIL: ${{ secrets.SMOKE_MENTOR_EMAIL }}
+          SMOKE_MENTOR_PASSWORD: ${{ secrets.SMOKE_MENTOR_PASSWORD }}
+          SMOKE_STUDENT_EMAIL: ${{ secrets.SMOKE_STUDENT_EMAIL }}
+          SMOKE_STUDENT_PASSWORD: ${{ secrets.SMOKE_STUDENT_PASSWORD }}
+        run: node scripts/smoke-login.mjs
