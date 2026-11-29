@@ -21,6 +21,10 @@ Administrators, and mentors with the Resources permission, can draft and publish
 
 Administrators publish a learning path for a cohort. Day 1 is the cohort start date. Administrators can assign work to a cohort, to selected branches in a cohort, to a mentor's students, or to named students. A mentor can assign work only to their own students. Publishing creates one recipient per student at that moment. Students who join a targeted cohort later are added by the `assignment.reconcile_recipients` job, which runs every 15 minutes. Overdue is calculated from the due date when the work is read. It is not stored.
 
+## Deploy
+
+`render.yaml` runs the whole app as one Render web service. In production the API also serves the built client, so the site, the API, and Socket.IO share one origin. In Render, choose New > Blueprint, pick this repository, and fill in `MONGODB_URI`, `CLIENT_ORIGIN`, `APP_BASE_URL`, and `BOOTSTRAP_ADMIN_EMAIL`. Set both URLs to the service URL, for example `https://dhruva.onrender.com`. Render's free plan blocks outbound SMTP, so leave the Gmail settings unset there. Without an email provider, the invite link is shown to the administrator.
+
 ## Documentation
 
 - [Requirements](docs/requirements.md)

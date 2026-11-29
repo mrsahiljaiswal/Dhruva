@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { createServer } from "node:http";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { config as loadDotenv } from "dotenv";
 import type { RequestHandler } from "express";
 import mongoose from "mongoose";
@@ -108,7 +109,7 @@ async function main(): Promise<void> {
     bus,
     logger,
     appBaseUrl: env.APP_BASE_URL,
-    exposeInviteLinks: env.NODE_ENV !== "production" && !env.EMAIL_API_KEY && !env.EMAIL_SMTP_PASS,
+    exposeInviteLinks: !env.EMAIL_API_KEY && !env.EMAIL_SMTP_PASS,
   });
   await ensureBootstrapAdmin(authService, users, env.BOOTSTRAP_ADMIN_EMAIL, env.BOOTSTRAP_ADMIN_NAME);
 
@@ -154,8 +155,10 @@ async function main(): Promise<void> {
   await ensureRebuildSchedule(agenda);
   await ensureAnnouncementSchedule(agenda);
 
+  const clientDist = resolve(dirname(fileURLToPath(import.meta.url)), "../../client/dist");
   const app = createApp({
     clientOrigin: env.CLIENT_ORIGIN,
+    clientDist: env.NODE_ENV === "production" && existsSync(clientDist) ? clientDist : undefined,
     isDbReady: () => mongoose.connection.readyState === 1,
     logger,
     eventBus: bus,
