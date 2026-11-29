@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { API_PREFIX } from "@dhruva/shared";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -59,6 +60,7 @@ import { noopDelivery, type Delivery } from "./realtime/delivery.js";
 
 export type AppDeps = {
   clientOrigin: string;
+  clientDist?: string;
   isDbReady: () => boolean;
   logger: AppLogger;
   eventBus?: EventBus;
@@ -184,6 +186,14 @@ export function createApp(deps: AppDeps): Express {
   }
 
   app.use(express.json({ limit: "1mb" }));
+  if (deps.clientDist) {
+    const dist = deps.clientDist;
+    app.use("/assets", express.static(join(dist, "assets"), { immutable: true, maxAge: "1y" }));
+    app.use(express.static(dist, { index: false }));
+    app.get(/^(?!\/api\/|\/socket\.io\/)/, (_req, res) => {
+      res.sendFile(join(dist, "index.html"));
+    });
+  }
   if (deps.auth) {
     app.use(cookieParser());
     const sessions = session({
