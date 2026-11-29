@@ -18,6 +18,7 @@ import {
   submitRevision,
   uploadSubmissionFile,
 } from "./api";
+import { useLiveRefresh } from "@/lib/live";
 
 const STATE_LABELS: Record<RecipientView["state"], string> = {
   NOT_STARTED: "Not started",
@@ -48,6 +49,19 @@ export function SubmissionPage({ audience }: { audience: "student" | "mentor" | 
   const [score, setScore] = useState("");
   const [rubric, setRubric] = useState<Record<string, string>>({});
   const idempotencyKey = useRef<string | null>(null);
+
+  useLiveRefresh(() => {
+    const loadRows = audience === "student" || !studentId ? getMyAssignments() : getStudentAssignments(studentId);
+    void Promise.all([loadRows, listSubmissions(recipientId)])
+      .then(([rows, history]) => {
+        const found = rows.find((row) => row.id === recipientId);
+        if (found) {
+          setRecipient(found);
+          setRevisions(history);
+        }
+      })
+      .catch(() => undefined);
+  });
 
   useEffect(() => {
     const controller = new AbortController();

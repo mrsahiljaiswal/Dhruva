@@ -7,6 +7,7 @@ import { toast } from "@/components/ui/toast";
 import { ApiError, createDoubt, listResourcePosts } from "./api";
 import { PostCard } from "./forum-page";
 import { areaClass, codeAreaClass } from "./labels";
+import { useLiveRefresh } from "@/lib/live";
 
 export function DoubtSection({ resourceId }: { resourceId: string }) {
   const [posts, setPosts] = useState<DiscussionPost[] | null>(null);
@@ -17,6 +18,10 @@ export function DoubtSection({ resourceId }: { resourceId: string }) {
   const [code, setCode] = useState("");
   const [saving, setSaving] = useState(false);
   const [freshId, setFreshId] = useState<string | null>(null);
+
+  useLiveRefresh(() => {
+    void listResourcePosts(resourceId).then(setPosts).catch(() => undefined);
+  });
 
   useEffect(() => {
     setPosts(null);

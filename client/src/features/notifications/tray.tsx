@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/features/auth/auth-context";
+import { subscribeLive } from "@/lib/live";
 import { timeAgo } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import {
@@ -63,26 +64,11 @@ export function NotificationTray() {
     void getNotificationPreferences()
       .then((preferences) => setEmail(preferences.email))
       .catch(() => setEmail(null));
-    if (import.meta.env.VITEST) {
-      return;
-    }
-    let connection: { disconnect(): void } | undefined;
-    let cancelled = false;
-    void import("socket.io-client").then(({ io }) => {
-      if (cancelled) {
-        return;
-      }
-      const socket = io({ withCredentials: true, path: "/socket.io" });
-      socket.emit("notification.subscribe");
-      socket.on("notification.new", () => {
+    return subscribeLive((event) => {
+      if (event === "notification.new" || event === "connect") {
         void reload();
-      });
-      connection = socket;
+      }
     });
-    return () => {
-      cancelled = true;
-      connection?.disconnect();
-    };
   }, []);
 
   const unread = items?.filter((item) => !item.readAt).length ?? 0;

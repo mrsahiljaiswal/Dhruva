@@ -13,6 +13,7 @@ import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { ErrorState } from "@/components/states/error-state";
 import { CircuitLines, CodeWindow, DhruvaMark } from "@/components/art/code-art";
 import { Spinner } from "@/components/states/spinner";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { BackLink } from "@/components/ui/back-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -71,7 +72,8 @@ function AuthScreen({ title, children }: { title: string; children: ReactNode })
         </div>
         <p className="relative font-mono text-xs text-white/45">// invite only. your college sends the link.</p>
       </section>
-      <section className="flex items-center justify-center p-6">
+      <section className="relative flex items-center justify-center p-6">
+        <ThemeToggle className="absolute right-4 top-4" />
         <Card className="w-full max-w-md">
           <CardHeader>
             <p className="flex items-center gap-2 text-sm font-semibold text-primary lg:hidden">

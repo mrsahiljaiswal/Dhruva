@@ -74,7 +74,7 @@ export function SidebarNav({ onNavigate, tone = "light" }: { onNavigate?: () => 
                 "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors",
                 dark
                   ? isActive
-                    ? "bg-white font-semibold text-primary shadow-sm"
+                    ? "bg-white font-semibold text-primary shadow-sm dark:bg-primary dark:text-primary-foreground"
                     : "text-white/75 hover:bg-white/10 hover:text-white"
                   : isActive
                     ? "bg-primary/10 font-semibold text-primary"

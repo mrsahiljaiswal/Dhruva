@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, Outlet, useNavigate } from "react-router-dom";
 import { CircuitLines, DhruvaMark } from "@/components/art/code-art";
 import { SidebarNav } from "@/components/sidebar-nav";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -98,6 +99,7 @@ export function AppLayout() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <NotificationTray />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -126,7 +128,7 @@ export function AppLayout() {
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  className="focus:bg-rose-50 focus:text-rose-700 focus:[&_svg]:text-rose-700"
+                  className="focus:bg-rose-50 focus:text-rose-700 focus:[&_svg]:text-rose-700 dark:focus:bg-rose-500/15 dark:focus:text-rose-300 dark:focus:[&_svg]:text-rose-300"
                   onSelect={() => {
                     void logout().then(() => navigate("/login"));
                   }}

@@ -11,12 +11,14 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { heroButton } from "@/components/ui/page-hero";
 import { toast } from "@/components/ui/toast";
 import { timeAgo } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ApiError, createForumPost, listForumPosts } from "./api";
 import { CATEGORY_LABELS, areaClass, codeAreaClass, fieldClass } from "./labels";
+import { useLiveRefresh } from "@/lib/live";
 
 const FILTERS: { id: "" | Extract<DiscussionFilter, "UNANSWERED" | "RESOLVED">; label: string }[] = [
   { id: "", label: "All" },
@@ -96,6 +98,8 @@ export function ForumPage() {
   const [code, setCode] = useState("");
   const [saving, setSaving] = useState(false);
   const [freshId, setFreshId] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  useLiveRefresh(() => setRefreshKey((key) => key + 1));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -116,7 +120,7 @@ export function ForumPage() {
         }
       });
     return () => controller.abort();
-  }, [category, query, status]);
+  }, [category, query, status, refreshKey]);
 
   async function publish(event: FormEvent) {
     event.preventDefault();
@@ -163,7 +167,7 @@ export function ForumPage() {
               Ask anything, help someone else, and learn out loud. Every good engineer asks questions.
             </p>
           </div>
-          <Button type="button" className="bg-white text-primary hover:bg-white/90" onClick={() => setComposing(true)}>
+          <Button type="button" className={heroButton} onClick={() => setComposing(true)}>
             <PenSquare className="h-4 w-4" aria-hidden />
             Ask a question
           </Button>

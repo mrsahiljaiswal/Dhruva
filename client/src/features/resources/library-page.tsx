@@ -8,6 +8,7 @@ import { useAuth } from "@/features/auth/auth-context";
 import { cn } from "@/lib/utils";
 import { ApiError, listResources } from "./api";
 import { DIFFICULTY_LABELS, TYPE_LABELS, difficultyAccent, libraryBase } from "./labels";
+import { useLiveRefresh } from "@/lib/live";
 
 const TABS: ResourceStatus[] = ["DRAFT", "PUBLISHED", "ARCHIVED"];
 
@@ -25,6 +26,13 @@ export function ResourceLibraryPage() {
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listResources>> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const base = libraryBase(user?.role);
+
+  useLiveRefresh(() => {
+    if (!user || (user.role === "MENTOR" && !canManage)) {
+      return;
+    }
+    void listResources(canManage ? { status, page } : { page }).then(setRows).catch(() => undefined);
+  });
 
   useEffect(() => {
     if (!user || (user.role === "MENTOR" && !canManage)) {

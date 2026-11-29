@@ -23,6 +23,7 @@ import { useAuth } from "@/features/auth/auth-context";
 import { listResources } from "@/features/resources/api";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ApiError, archiveAssignment, createAssignment, listAssignmentDefinitions, publishAssignment } from "./api";
+import { useLiveRefresh } from "@/lib/live";
 
 function formError(errors: Record<string, unknown>): string | null {
   for (const value of Object.values(errors)) {
@@ -93,6 +94,7 @@ export function AssignmentsPage() {
       .then(setRows)
       .catch(() => setRows([]));
   }
+  useLiveRefresh(reload);
 
   useEffect(() => {
     reload();

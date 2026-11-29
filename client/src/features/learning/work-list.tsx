@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/states/empty-state";
 import { Spinner } from "@/components/states/spinner";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/features/auth/auth-context";
+import { useLiveRefresh } from "@/lib/live";
 import { ApiError, getMyAssignments, getStudentAssignments } from "./api";
 
 function formatDue(value: string): string {
@@ -16,6 +17,10 @@ export function WorkList({ studentId }: { studentId?: string }) {
   const { user } = useAuth();
   const [rows, setRows] = useState<RecipientView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useLiveRefresh(() => {
+    void (studentId ? getStudentAssignments(studentId) : getMyAssignments()).then(setRows).catch(() => undefined);
+  });
 
   useEffect(() => {
     const controller = new AbortController();

@@ -118,6 +118,10 @@ export type AppDeps = {
   };
 };
 
+const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+// Messages reach participants through their own socket rooms, so a broadcast would only add noise.
+const QUIET_TOPICS = new Set(["", "auth", "csrf", "notifications", "conversations"]);
+
 export function createApp(deps: AppDeps): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -199,6 +203,20 @@ export function createApp(deps: AppDeps): Express {
     app.locals.session = sessions;
     app.use(sessions);
     app.use(requireCsrf());
+  }
+  const changes = deps.messaging?.delivery;
+  if (changes?.changed) {
+    app.use(API_PREFIX, (req, res, next) => {
+      const topic = req.path.split("/")[1] ?? "";
+      if (!READ_METHODS.has(req.method) && !QUIET_TOPICS.has(topic)) {
+        res.on("finish", () => {
+          if (res.statusCode < 400) {
+            changes.changed?.(topic);
+          }
+        });
+      }
+      next();
+    });
   }
   app.use(API_PREFIX, healthRouter(deps.isDbReady));
   if (deps.auth) {

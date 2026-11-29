@@ -63,6 +63,9 @@ export function attachRealtime(
     notificationNew(userId) {
       io.to(`user:${userId}`).emit("notification.new", {});
     },
+    changed(topic) {
+      io.emit("data.changed", { topic });
+    },
   };
   options.bridge.use(delivery);
 

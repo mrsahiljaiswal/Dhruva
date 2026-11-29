@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/states/empty-state";
 import { Spinner } from "@/components/states/spinner";
 import { Badge } from "@/components/ui/badge";
 import { ApiError, getMyPlan } from "./api";
+import { useLiveRefresh } from "@/lib/live";
 
 function formatDue(value: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
@@ -25,6 +26,10 @@ function formatDay(value: string): string {
 export function PlanPanel() {
   const [plan, setPlan] = useState<DailyPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useLiveRefresh(() => {
+    void getMyPlan().then(setPlan).catch(() => undefined);
+  });
 
   useEffect(() => {
     const controller = new AbortController();

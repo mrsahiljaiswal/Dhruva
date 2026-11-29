@@ -28,6 +28,7 @@ import {
 } from "./api";
 import { StatusPill } from "./forum-page";
 import { CATEGORY_LABELS, areaClass } from "./labels";
+import { useLiveRefresh } from "@/lib/live";
 
 function canModerate(role: Role | undefined): boolean {
   return role === "MENTOR" || role === "ADMIN";
@@ -64,6 +65,10 @@ export function ThreadPage() {
         setError(caught instanceof Error ? caught.message : "The thread could not be opened.");
       });
   }
+
+  useLiveRefresh(() => {
+    void getThread(postId).then(setThread).catch(() => undefined);
+  });
 
   useEffect(() => {
     setThread(null);

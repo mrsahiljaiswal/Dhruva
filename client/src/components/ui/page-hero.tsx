@@ -30,5 +30,5 @@ export function PageHero({
   );
 }
 
-export const heroButton = "bg-white text-primary hover:bg-white/90";
+export const heroButton = "bg-white text-primary hover:bg-white/90 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90";
 export const heroGhostButton = "border-white/25 bg-white/10 text-white hover:bg-white/20";

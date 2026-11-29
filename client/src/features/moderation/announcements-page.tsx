@@ -15,6 +15,7 @@ import { toast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/auth-context";
 import { timeAgo } from "@/lib/time";
 import { ApiError, createAnnouncement, listAnnouncements, updateAnnouncement } from "./api";
+import { useLiveRefresh } from "@/lib/live";
 
 function toIso(value: string): string | undefined {
   if (!value) {
@@ -61,6 +62,7 @@ export function AnnouncementsPage() {
     const next = await listAnnouncements();
     setRows(next);
   }
+  useLiveRefresh(() => void reload().catch(() => undefined));
 
   useEffect(() => {
     void reload().catch((caught: unknown) => {

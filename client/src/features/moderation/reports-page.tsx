@@ -13,6 +13,7 @@ import { toast } from "@/components/ui/toast";
 import { timeAgo } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { ApiError, listReports, resolveReport } from "./api";
+import { useLiveRefresh } from "@/lib/live";
 
 const ACTIONS: { action: ModerationAction; label: string; icon: LucideIcon }[] = [
   { action: "DISMISS", label: "Dismiss", icon: X },
@@ -45,6 +46,7 @@ export function ReportsPage() {
     const next = await listReports(includeClosed ? undefined : "OPEN");
     setRows(next);
   }
+  useLiveRefresh(() => void reload(closed).catch(() => undefined));
 
   useEffect(() => {
     void reload(closed).catch((caught: unknown) => {

@@ -29,6 +29,7 @@
     --glow: 250 85% 86%;
     --wash: 250 80% 92%;
     --dots: 250 30% 40%;
+    --wash-2: 28 95% 92%;
   }
 
   [data-theme="mentor"] {
@@ -55,6 +56,78 @@
     --dots: 20 25% 35%;
   }
 
+  .dark {
+    --background: 240 24% 7%;
+    --foreground: 230 25% 92%;
+    --card: 240 20% 10.5%;
+    --card-foreground: 230 25% 92%;
+    --popover: 240 20% 12%;
+    --popover-foreground: 230 25% 92%;
+    --primary: 250 90% 72%;
+    --primary-foreground: 250 50% 10%;
+    --secondary: 250 30% 18%;
+    --secondary-foreground: 250 80% 86%;
+    --muted: 240 16% 15%;
+    --muted-foreground: 235 12% 66%;
+    --accent: 250 20% 17%;
+    --accent-foreground: 250 60% 88%;
+    --destructive: 0 75% 62%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 14% 19%;
+    --input: 240 14% 23%;
+    --ring: 250 90% 72%;
+    --ink: 248 42% 13%;
+    --ink-deep: 250 45% 8%;
+    --glow: 250 90% 80%;
+    --wash: 250 70% 30%;
+    --wash-2: 28 70% 22%;
+    --dots: 250 40% 75%;
+  }
+
+  .dark[data-theme="mentor"] {
+    --background: 195 28% 6%;
+    --card: 192 24% 9.5%;
+    --popover: 192 24% 11%;
+    --muted: 192 18% 14%;
+    --accent: 180 22% 15%;
+    --accent-foreground: 165 60% 85%;
+    --border: 192 16% 18%;
+    --input: 192 16% 22%;
+    --primary: 165 70% 50%;
+    --primary-foreground: 175 70% 7%;
+    --ring: 165 70% 50%;
+    --secondary: 172 35% 15%;
+    --secondary-foreground: 160 65% 80%;
+    --ink: 190 50% 10%;
+    --ink-deep: 192 60% 6%;
+    --glow: 160 75% 70%;
+    --wash: 170 65% 20%;
+    --wash-2: 190 60% 18%;
+    --dots: 170 35% 65%;
+  }
+
+  .dark[data-theme="admin"] {
+    --background: 222 24% 6.5%;
+    --card: 222 20% 10%;
+    --popover: 222 20% 11.5%;
+    --muted: 222 16% 14.5%;
+    --accent: 20 25% 15%;
+    --accent-foreground: 28 85% 85%;
+    --border: 222 14% 18.5%;
+    --input: 222 14% 22%;
+    --primary: 20 92% 60%;
+    --primary-foreground: 15 70% 8%;
+    --ring: 20 92% 60%;
+    --secondary: 20 35% 15%;
+    --secondary-foreground: 28 85% 82%;
+    --ink: 222 30% 11%;
+    --ink-deep: 224 34% 6%;
+    --glow: 32 95% 68%;
+    --wash: 18 70% 20%;
+    --wash-2: 35 70% 18%;
+    --dots: 25 30% 65%;
+  }
+
   * {
     @apply border-border;
   }
@@ -63,7 +136,7 @@
     @apply bg-background font-sans text-foreground antialiased;
     background-image:
       radial-gradient(900px 420px at 100% -10%, hsl(var(--wash) / 0.85), transparent 60%),
-      radial-gradient(700px 380px at -10% 10%, hsl(28 95% 92% / 0.9), transparent 55%),
+      radial-gradient(700px 380px at -10% 10%, hsl(var(--wash-2) / 0.9), transparent 55%),
       radial-gradient(hsl(var(--dots) / 0.13) 1px, transparent 1px);
     background-size: auto, auto, 22px 22px;
     background-attachment: fixed;
@@ -106,6 +179,28 @@ select:not([multiple]) {
 select option {
   padding: 0.5rem;
 }
+
+.dark select:not([multiple]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a99bf5' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* Status tints are written as light Tailwind colours across the app; these keep them readable on dark surfaces. */
+.dark :is(.bg-emerald-50, .bg-emerald-100) { background-color: hsl(152 45% 16% / 0.55); }
+.dark :is(.bg-amber-50, .bg-amber-100) { background-color: hsl(38 55% 16% / 0.6); }
+.dark :is(.bg-rose-50, .bg-rose-100) { background-color: hsl(348 45% 18% / 0.55); }
+.dark :is(.bg-sky-50, .bg-sky-100) { background-color: hsl(200 50% 17% / 0.55); }
+.dark :is(.bg-indigo-100, .bg-violet-100) { background-color: hsl(245 40% 22% / 0.6); }
+.dark :is(.border-emerald-200, .border-emerald-300) { border-color: hsl(152 40% 28%); }
+.dark .border-amber-200 { border-color: hsl(38 45% 28%); }
+.dark :is(.border-rose-200, .border-rose-300) { border-color: hsl(348 40% 32%); }
+.dark .border-sky-200 { border-color: hsl(200 40% 30%); }
+.dark .ring-rose-200 { --tw-ring-color: hsl(348 40% 32%); }
+.dark .ring-amber-200 { --tw-ring-color: hsl(38 45% 28%); }
+.dark :is(.text-emerald-700, .text-emerald-800) { color: hsl(152 60% 70%); }
+.dark :is(.text-amber-700, .text-amber-800, .text-amber-900) { color: hsl(40 90% 70%); }
+.dark :is(.text-rose-700, .text-rose-800) { color: hsl(350 85% 76%); }
+.dark :is(.text-sky-700, .text-sky-800) { color: hsl(200 85% 74%); }
+.dark :is(.text-indigo-700, .text-violet-700) { color: hsl(248 85% 82%); }
 
 @keyframes pop-in {
   from {
