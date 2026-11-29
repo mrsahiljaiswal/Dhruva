@@ -15,7 +15,7 @@
   "dependencies": {
     "@dhruva/shared": "*",
     "@sentry/node": "^10.5.0",
-    "agenda": "^5.0.0",
+    "agenda": "^6.2.8",
     "bcryptjs": "^3.0.3",
     "connect-mongo": "^6.0.0",
     "cookie-parser": "^1.4.7",
