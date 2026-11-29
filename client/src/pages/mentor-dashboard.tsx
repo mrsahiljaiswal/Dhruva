@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/states/empty-state";
 import { mentorAnalytics } from "@/features/analytics/api";
 import { IndicatorBadge } from "@/features/analytics/progress-panel";
 import { useAuth } from "@/features/auth/auth-context";
+import { useLiveRefresh } from "@/lib/live";
 
 type Student = { id: string; name: string; email: string; branch: string | null };
 
@@ -39,6 +40,9 @@ export function MentorDashboard() {
   const [students, setStudents] = useState<Student[]>([]);
   const [analytics, setAnalytics] = useState<MentorAnalytics | null>(null);
 
+  const [refreshKey, setRefreshKey] = useState(0);
+  useLiveRefresh(() => setRefreshKey((key) => key + 1));
+
   useEffect(() => {
     if (!user) {
       return;
@@ -49,7 +53,7 @@ export function MentorDashboard() {
     void mentorAnalytics()
       .then(setAnalytics)
       .catch(() => setAnalytics(null));
-  }, [listMentorStudents, user]);
+  }, [listMentorStudents, user, refreshKey]);
 
   const pending = analytics?.pendingSubmissions ?? 0;
   const doubts = analytics?.unansweredDoubts ?? 0;

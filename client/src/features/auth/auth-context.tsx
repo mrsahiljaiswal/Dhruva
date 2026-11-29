@@ -9,7 +9,7 @@ type InviteInput = {
   cohortId?: string;
 };
 
-type Person = {
+export type Person = {
   id: string;
   name: string;
   email: string;
@@ -70,6 +70,11 @@ async function readError(response: Response): Promise<string> {
   return "Request failed.";
 }
 
+function csrfCookie(): string | null {
+  const row = document.cookie.split("; ").find((part) => part.startsWith("dhruva.csrf="));
+  return row ? decodeURIComponent(row.slice("dhruva.csrf=".length)) : null;
+}
+
 function readInviteUrl(body: unknown): string | null {
   if (body && typeof body === "object" && "data" in body) {
     const data = (body as { data?: { inviteUrl?: unknown } }).data;
@@ -92,8 +97,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       headers.set("content-type", "application/json");
     }
     const method = (init.method ?? "GET").toUpperCase();
-    if (method !== "GET" && method !== "HEAD" && csrfToken.current) {
-      headers.set(CSRF_HEADER, csrfToken.current);
+    const token = csrfCookie() ?? csrfToken.current;
+    if (method !== "GET" && method !== "HEAD" && token) {
+      headers.set(CSRF_HEADER, token);
     }
     const response = await fetch(`${API_PREFIX}${path}`, {
       ...init,
@@ -162,8 +168,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(authUserResponseSchema.parse(await response.json()).data);
       },
       async logout() {
-        await request("/auth/logout", { method: "POST" });
-        setUser(null);
+        try {
+          await request("/auth/logout", { method: "POST" });
+        } catch {
+          // The server session may already be gone; signing out on this device must still happen.
+        } finally {
+          setUser(null);
+        }
       },
       async invite(input) {
         const response = await request("/users", { method: "POST", body: JSON.stringify(input) });

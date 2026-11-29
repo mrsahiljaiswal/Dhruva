@@ -159,10 +159,11 @@ test("a student completes a learning activity", async ({ page }) => {
   await page.context().clearCookies();
   await browserLogin(page, "admin@example.com");
   await page.goto("/admin/audit");
-  await page.getByLabel("Student id").fill(studentInvite.id);
+  await page.getByRole("button", { name: /^Student:/ }).click();
+  await page.getByRole("menuitem", { name: "Ivy" }).click();
   await page.getByRole("button", { name: "Show activity" }).click();
-  await expect(page.getByText("SUBMISSION_MADE")).toBeVisible();
-  await expect(page.getByText("DOUBT_ASKED")).toBeVisible();
+  await expect(page.getByText("Submitted work")).toBeVisible();
+  await expect(page.getByText("Asked a doubt")).toBeVisible();
 });
 
 test("unauthorized access is denied and audited", async ({ page }) => {

@@ -5,6 +5,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { adminAnalytics, ApiError, createExport, readExport } from "./api";
 import { IndicatorBadge } from "./progress-panel";
+import { useLiveRefresh } from "@/lib/live";
 
 const EXPORTS: { kind: ExportKind; label: string }[] = [
   { kind: "STUDENT_PROGRESS", label: "Student progress" },
@@ -41,6 +42,10 @@ export function AdminAnalyticsPanel() {
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [busy, setBusy] = useState<ExportKind | null>(null);
+
+  useLiveRefresh(() => {
+    void adminAnalytics().then(setOverview).catch(() => undefined);
+  });
 
   useEffect(() => {
     void adminAnalytics()

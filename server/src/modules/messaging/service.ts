@@ -354,13 +354,17 @@ export function createMessagingService(deps: {
       if (!conversation) {
         throw new AppError(404, "NOT_FOUND", "That conversation was not found.");
       }
+      const participants = await names(conversation.participantIds);
       await deps.bus.emit({
         action: "security.break_glass",
         actorId: actor.id,
         subjectType: "Conversation",
         subjectId: conversation.id,
         reason: trimmed,
-        after: { participantCount: String(conversation.participantIds.length) },
+        after: {
+          participantCount: String(conversation.participantIds.length),
+          participantNames: conversation.participantIds.map((id) => participants.get(id)?.name ?? "Unknown").join(" and "),
+        },
         requestId: requestId ?? null,
       });
       const pageResult = await deps.messaging.listMessages(conversation.id, 1, 50);
@@ -371,6 +375,15 @@ export function createMessagingService(deps: {
         limit: 50,
         total: pageResult.total,
       };
+    },
+
+    async conversationsOf(userId: string, personId: string, requestId?: string) {
+      const actor = await actorFor(userId);
+      if (actor.role !== "ADMIN") {
+        return forbid(actor.id, null, requestId);
+      }
+      const rows = await deps.messaging.listForParticipant(personId);
+      return { data: await Promise.all(rows.map((row) => present(actor.id, row))) };
     },
 
     requireParticipant(userId: string, conversationId: string, requestId?: string) {

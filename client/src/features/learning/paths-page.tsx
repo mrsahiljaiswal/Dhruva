@@ -16,6 +16,7 @@ import { useAuth } from "@/features/auth/auth-context";
 import { listResources } from "@/features/resources/api";
 import { cn } from "@/lib/utils";
 import { ApiError, archiveLearningPath, createLearningPath, listLearningPaths, publishLearningPath } from "./api";
+import { useLiveRefresh } from "@/lib/live";
 
 function formError(errors: Record<string, unknown>): string | null {
   for (const value of Object.values(errors)) {
@@ -80,6 +81,7 @@ export function PathsPage() {
       .then(setRows)
       .catch(() => setRows([]));
   }
+  useLiveRefresh(reload);
 
   useEffect(() => {
     reload();

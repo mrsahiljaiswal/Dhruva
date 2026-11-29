@@ -4,6 +4,7 @@ export type Delivery = {
   messageRead(conversationId: string, userId: string, messageId: string): void;
   typing(conversationId: string, userId: string): void;
   notificationNew(userId: string): void;
+  changed?(topic: string): void;
 };
 
 export const noopDelivery: Delivery = {
@@ -12,6 +13,7 @@ export const noopDelivery: Delivery = {
   messageRead: () => {},
   typing: () => {},
   notificationNew: () => {},
+  changed: () => {},
 };
 
 export type DeliveryBridge = Delivery & { use(next: Delivery): void };
@@ -27,5 +29,6 @@ export function createDeliveryBridge(): DeliveryBridge {
     messageRead: (conversationId, userId, messageId) => current.messageRead(conversationId, userId, messageId),
     typing: (conversationId, userId) => current.typing(conversationId, userId),
     notificationNew: (userId) => current.notificationNew(userId),
+    changed: (topic) => current.changed?.(topic),
   };
 }

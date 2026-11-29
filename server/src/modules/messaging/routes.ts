@@ -70,6 +70,14 @@ export function createMessagingRouter(options: {
     }),
   );
 
+  router.get(
+    "/admin/people/:id/conversations",
+    guard,
+    asyncRoute(async (req, res) => {
+      res.json(await messaging.conversationsOf(req.user!.id, req.params.id, req.id));
+    }),
+  );
+
   router.post(
     "/conversations",
     guard,

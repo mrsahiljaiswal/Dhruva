@@ -69,6 +69,11 @@ export async function listConversations(): Promise<Conversation[]> {
   return conversationListResponseSchema.parse(await response.json()).data;
 }
 
+export async function conversationsOf(personId: string): Promise<Conversation[]> {
+  const response = await request(`/admin/people/${encodeURIComponent(personId)}/conversations`);
+  return conversationListResponseSchema.parse(await response.json()).data;
+}
+
 export async function openConversation(body: unknown): Promise<Conversation> {
   const response = await request("/conversations", { method: "POST", body: JSON.stringify(body) });
   return conversationResponseSchema.parse(await response.json()).data;

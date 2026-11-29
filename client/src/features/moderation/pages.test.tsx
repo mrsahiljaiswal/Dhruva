@@ -1,5 +1,5 @@
 import type { PublicUser, Role } from "@dhruva/shared";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -47,6 +47,20 @@ const report = {
   target: { authorId: "STUDENT-1", authorName: "Ada", excerpt: "Spam post", hidden: false },
 };
 
+const auditEntry = {
+  id: "audit-1",
+  actorId: "ADMIN-1",
+  action: "moderation.action_taken",
+  subjectType: "Report",
+  subjectId: "report-1",
+  before: { status: "OPEN" },
+  after: { action: "DISMISS" },
+  reason: "Allowed.",
+  requestId: null,
+  ip: null,
+  createdAt: "2026-11-27T08:05:00.000Z",
+};
+
 function mockSession(user: PublicUser) {
   let resolved = false;
   vi.stubGlobal(
@@ -76,31 +90,14 @@ function mockSession(user: PublicUser) {
         const row = resolved ? { ...report, status: "DISMISSED", resolution: "DISMISS" } : report;
         return { ok: true, status: 200, json: async () => ({ data: [row] }) };
       }
-      if (url.includes("/audit/Report/")) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            data: [
-              {
-                id: "audit-1",
-                actorId: "ADMIN-1",
-                action: "moderation.action_taken",
-                subjectType: "Report",
-                subjectId: "report-1",
-                before: { status: "OPEN" },
-                after: { action: "DISMISS" },
-                reason: "Allowed.",
-                requestId: null,
-                ip: null,
-                createdAt: "2026-11-27T08:05:00.000Z",
-              },
-            ],
-          }),
-        };
+      if (url.includes("/audit/Report/report-1")) {
+        return { ok: true, status: 200, json: async () => ({ data: [auditEntry] }) };
       }
       if (url.includes("/audit")) {
-        return { ok: true, status: 200, json: async () => ({ data: [], page: 1, limit: 20, total: 0 }) };
+        return { ok: true, status: 200, json: async () => ({ data: [auditEntry], page: 1, limit: 20, total: 1 }) };
+      }
+      if (url.includes("/users")) {
+        return { ok: true, status: 200, json: async () => ({ data: [person("ADMIN", "Grace Hopper"), person("STUDENT", "Ada Lovelace")] }) };
       }
       if (url.includes("/students/")) {
         return {
@@ -193,12 +190,15 @@ describe("moderation screens", () => {
     expect(await screen.findByRole("heading", { name: "Audit log" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /edit/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /delete/i })).not.toBeInTheDocument();
-    await user.type(screen.getByLabelText("Subject type"), "Report");
-    await user.type(screen.getByLabelText("Subject id"), "report-1");
-    await user.click(screen.getByRole("button", { name: "Record history" }));
-    expect(await screen.findByText(/moderation.action_taken/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Student id"), "STUDENT-1");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    const table = await screen.findByRole("table");
+    expect(within(table).getByText("Grace Hopper")).toBeInTheDocument();
+    expect(screen.queryByText("ADMIN-1")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "History" }));
+    expect(await screen.findByRole("heading", { name: "Record history" })).toBeInTheDocument();
+    expect(screen.getAllByText("Report resolved").length).toBeGreaterThan(1);
+    await user.selectOptions(screen.getByLabelText("Student"), "STUDENT-1");
     await user.click(screen.getByRole("button", { name: "Show activity" }));
-    expect(await screen.findByText(/RESOURCE_OPENED/)).toBeInTheDocument();
+    expect(await screen.findByText("Opened a reading")).toBeInTheDocument();
   });
 });

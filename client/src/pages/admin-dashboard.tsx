@@ -34,6 +34,7 @@ import { toast } from "@/components/ui/toast";
 import { AdminAnalyticsPanel } from "@/features/analytics/admin-analytics";
 import { useAuth } from "@/features/auth/auth-context";
 import { cn } from "@/lib/utils";
+import { useLiveRefresh } from "@/lib/live";
 
 type Person = Awaited<ReturnType<ReturnType<typeof useAuth>["listPeople"]>>[number];
 type DialogKind = "invite" | "cohort" | "assign" | "move" | "import" | null;
@@ -86,6 +87,7 @@ export function AdminDashboard() {
   const [people, setPeople] = useState<Person[]>([]);
   const [importPreview, setImportPreview] = useState<Awaited<ReturnType<typeof previewImport>> | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  useLiveRefresh(() => setRefreshKey((value) => value + 1));
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("ALL");
   const form = useForm({

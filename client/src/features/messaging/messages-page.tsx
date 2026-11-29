@@ -12,6 +12,7 @@ import { selectClass, textareaClass } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/auth-context";
+import { emitLive, joinConversation, subscribeLive } from "@/lib/live";
 import { clockTime, timeAgo } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -60,7 +61,6 @@ export function MessagesPage() {
   const [newChat, setNewChat] = useState(false);
   const [typing, setTyping] = useState(false);
   const [saving, setSaving] = useState(false);
-  const socketRef = useRef<{ emit: (event: string, payload: unknown) => void } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   async function refreshList() {
@@ -122,38 +122,45 @@ export function MessagesPage() {
   }, [selected]);
 
   useEffect(() => {
-    if (!selected || import.meta.env.VITEST) {
-      return;
-    }
-    let connection: { emit: (event: string, payload: unknown) => void; disconnect: () => void } | undefined;
-    let cancelled = false;
-    void import("socket.io-client").then(({ io }) => {
-      if (cancelled) {
+    const leave = selected ? joinConversation(selected) : undefined;
+    let typingTimer: number | undefined;
+    const unsubscribe = subscribeLive((event, payload) => {
+      const conversationId = (payload as { conversationId?: string } | null)?.conversationId;
+      if (event === "connect" || event === "notification.new") {
+        void refreshList().catch(() => undefined);
+        if (selected && event === "connect") {
+          void listMessages(selected).then(setMessages).catch(() => undefined);
+        }
         return;
       }
-      const socket = io({ withCredentials: true, path: "/socket.io" });
-      socket.emit("notification.subscribe");
-      socket.emit("conversation.join", { conversationId: selected });
-      socket.on("message.new", () => {
-        void listMessages(selected).then(setMessages);
-        void refreshList();
-      });
-      socket.on("message.read", () => {
-        void listMessages(selected).then(setMessages);
-      });
-      socket.on("typing", (payload: { userId?: string }) => {
-        if (payload.userId && payload.userId !== user?.id) {
+      if (!selected || conversationId !== selected) {
+        if (event === "message.new") void refreshList().catch(() => undefined);
+        return;
+      }
+      if (event === "message.new") {
+        void listMessages(selected)
+          .then((rows) => {
+            setMessages(rows);
+            const newest = rows[0];
+            if (newest && newest.senderId !== user?.id) void markConversationRead(selected, newest.id);
+          })
+          .catch(() => undefined);
+        void refreshList().catch(() => undefined);
+      } else if (event === "message.read") {
+        void listMessages(selected).then(setMessages).catch(() => undefined);
+      } else if (event === "typing") {
+        const typist = (payload as { userId?: string }).userId;
+        if (typist && typist !== user?.id) {
           setTyping(true);
-          window.setTimeout(() => setTyping(false), 2000);
+          window.clearTimeout(typingTimer);
+          typingTimer = window.setTimeout(() => setTyping(false), 2000);
         }
-      });
-      connection = socket;
-      socketRef.current = socket;
+      }
     });
     return () => {
-      cancelled = true;
-      socketRef.current = null;
-      connection?.disconnect();
+      window.clearTimeout(typingTimer);
+      unsubscribe();
+      leave?.();
     };
   }, [selected, user?.id]);
 
@@ -383,7 +390,7 @@ export function MessagesPage() {
                     onChange={(event) => {
                       setDraft(event.target.value);
                       if (selected) {
-                        socketRef.current?.emit("conversation.typing", { conversationId: selected });
+                        emitLive("conversation.typing", { conversationId: selected });
                       }
                     }}
                   />

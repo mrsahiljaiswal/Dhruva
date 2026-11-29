@@ -380,6 +380,27 @@ describe("messaging and notifications", () => {
     expect(JSON.stringify(studentAttempt.body)).not.toContain(secret);
   });
 
+  it("lets an admin find a person's conversations by name without reading them", async () => {
+    const { app } = await build();
+    const ada = await signIn(app, "ada@example.com");
+    const opened = await ada.agent.post("/api/v1/conversations").set("x-csrf-token", ada.token).send({ type: "DIRECT", withMentor: true });
+    await ada.agent
+      .post(`/api/v1/conversations/${opened.body.data.id}/messages`)
+      .set("x-csrf-token", ada.token)
+      .send({ body: "private check-in" });
+
+    const admin = await signIn(app, "admin@example.com");
+    const listed = await admin.agent.get(`/api/v1/admin/people/${ada.id}/conversations`);
+    expect(listed.status).toBe(200);
+    expect(listed.body.data.map((row: { id: string }) => row.id)).toEqual([opened.body.data.id]);
+    expect(listed.body.data[0].participants.map((person: { name: string }) => person.name).sort()).toEqual(["Ada", "Grace"]);
+    expect(JSON.stringify(listed.body)).not.toContain("private check-in");
+
+    const grace = await signIn(app, "grace@example.com");
+    expect((await grace.agent.get(`/api/v1/admin/people/${ada.id}/conversations`)).status).toBe(403);
+    expect((await ada.agent.get(`/api/v1/admin/people/${ada.id}/conversations`)).status).toBe(403);
+  });
+
   it("does not notify someone who already has the conversation open", async () => {
     const { app, open, notifications, mentor } = await build();
     const ada = await signIn(app, "ada@example.com");

@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/states/empty-state";
 import { useAuth } from "@/features/auth/auth-context";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ApiError, createAssessment, createQuestion, listAssessments, listQuestions, publishAssessment, startAttempt } from "./api";
+import { useLiveRefresh } from "@/lib/live";
 
 function attemptPath(role: Role, id: string): string {
   if (role === "ADMIN") {
@@ -40,6 +41,7 @@ function StudentAssessments() {
       .then(setRows)
       .catch((caught: unknown) => setError(caught instanceof ApiError ? caught.message : "Could not load assessments."));
   }
+  useLiveRefresh(reload);
 
   useEffect(() => {
     reload();
@@ -134,6 +136,7 @@ function StaffAssessments() {
       void listQuestions().then(setQuestions).catch(() => setQuestions([]));
     }
   }
+  useLiveRefresh(reload);
 
   useEffect(() => {
     reload();

@@ -6,6 +6,7 @@ import { Spinner } from "@/components/states/spinner";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApiError, myProgress } from "./api";
+import { useLiveRefresh } from "@/lib/live";
 
 const INDICATOR_LABEL: Record<SupportIndicator, string> = {
   ON_TRACK: "On track",
@@ -23,6 +24,10 @@ function count(value: number | null, suffix = ""): string {
 export function ProgressPanel() {
   const [progress, setProgress] = useState<StudentProgressView | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useLiveRefresh(() => {
+    void myProgress().then(setProgress).catch(() => undefined);
+  });
 
   useEffect(() => {
     const controller = new AbortController();
