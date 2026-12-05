@@ -6,6 +6,7 @@ import {
   createAssignmentSchema,
   type AssignmentTarget,
   type Branch,
+  type ProblemDifficulty,
 } from "@dhruva/shared";
 import { Archive, CalendarClock, ClipboardList, FileCode2, Plus, Send, Users } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -23,6 +24,15 @@ import { useAuth } from "@/features/auth/auth-context";
 import { listResources } from "@/features/resources/api";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ApiError, archiveAssignment, createAssignment, listAssignmentDefinitions, publishAssignment } from "./api";
+import {
+  CODING_LANGUAGES,
+  PROBLEM_DIFFICULTY_LABEL,
+  PROBLEM_DIFFICULTIES,
+  difficultyTone,
+  isKnownStarter,
+  languageLabel,
+  starterFor,
+} from "./coding-problem";
 import { useLiveRefresh } from "@/lib/live";
 
 function formError(errors: Record<string, unknown>): string | null {
@@ -67,6 +77,7 @@ export function AssignmentsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [composing, setComposing] = useState(false);
+  const [coding, setCoding] = useState(true);
   const [view, setView] = useState<Definition["status"]>("DRAFT");
   const isAdmin = user?.role === "ADMIN";
   const form = useForm({
@@ -81,13 +92,28 @@ export function AssignmentsPage() {
       dueDate: "",
       priority: "NORMAL" as const,
       submissionType: "TEXT" as const,
-      language: null as string | null,
-      testCases: [] as { name: string; input: string; expectedOutput: string; hidden: boolean }[],
+      language: "python" as string | null,
+      problemDifficulty: "EASY" as ProblemDifficulty | null,
+      constraints: "",
+      starterCode: starterFor("python"),
+      testCases: [{ name: "Example 1", input: "", expectedOutput: "", hidden: false }] as {
+        name: string;
+        input: string;
+        expectedOutput: string;
+        hidden: boolean;
+      }[],
       rubric: [] as { criterion: string; maxPoints: number }[],
     },
   });
   const tests = useFieldArray({ control: form.control, name: "testCases" });
   const targetType = form.watch("targetType");
+
+  function openComposer() {
+    form.reset();
+    setCoding(true);
+    setError(null);
+    setComposing(true);
+  }
 
   function reload() {
     void listAssignmentDefinitions()
@@ -130,9 +156,13 @@ export function AssignmentsPage() {
       <PageHero
         kicker="$ git commit -m 'new task'"
         title="Assignments"
-        description="A draft stays private. Publishing gives one copy to each student the target covers."
+        description="A coding problem reads like LeetCode or HackerRank: a statement, samples, and hidden tests. Publishing gives one copy to each student."
         actions={
-          <Button type="button" className={heroButton} onClick={() => setComposing(true)}>
+          <Button
+            type="button"
+            className={heroButton}
+            onClick={openComposer}
+          >
             <Plus className="h-4 w-4" aria-hidden />
             New assignment
           </Button>
@@ -168,7 +198,7 @@ export function AssignmentsPage() {
           description={view === "DRAFT" ? "Start a new assignment. It stays private until you publish it." : "Assignments move here as you publish or archive them."}
           action={
             view === "DRAFT" ? (
-              <Button type="button" onClick={() => setComposing(true)}>
+              <Button type="button" onClick={openComposer}>
                 <Plus className="h-4 w-4" aria-hidden />
                 New assignment
               </Button>
@@ -197,7 +227,16 @@ export function AssignmentsPage() {
                 <Users className="h-3.5 w-3.5" aria-hidden />
                 {row.status === "DRAFT" ? "Not sent yet" : `${row.recipientCount} recipient${row.recipientCount === 1 ? "" : "s"}`}
               </span>
-              <span className="rounded-full bg-muted px-2.5 py-1 font-mono">{row.submissionType.toLowerCase().replace("_", " ")}</span>
+              {row.language ? (
+                <span className="rounded-full bg-muted px-2.5 py-1 font-mono">{languageLabel(row.language)}</span>
+              ) : (
+                <span className="rounded-full bg-muted px-2.5 py-1 font-mono">{row.submissionType.toLowerCase().replace("_", " ")}</span>
+              )}
+              {row.problemDifficulty ? (
+                <span className={cn("rounded-full border px-2.5 py-1 font-medium", difficultyTone(row.problemDifficulty))}>
+                  {PROBLEM_DIFFICULTY_LABEL[row.problemDifficulty]}
+                </span>
+              ) : null}
               {row.priority === "HIGH" ? <span className="rounded-full bg-rose-50 px-2.5 py-1 font-medium text-rose-700">High priority</span> : null}
             </div>
             <div className="mt-auto flex items-center gap-2 pt-4">
@@ -246,12 +285,49 @@ export function AssignmentsPage() {
       </ul>
 
       <Dialog open={composing} onOpenChange={setComposing}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <p className="font-mono text-xs text-primary">touch assignment.md</p>
-            <DialogTitle>New assignment</DialogTitle>
-            <p className="text-sm text-muted-foreground">Due dates are stored in UTC. Overdue is calculated when someone reads the work.</p>
+            <p className="font-mono text-xs text-primary">{coding ? "leetcode / hackerrank" : "touch assignment.md"}</p>
+            <DialogTitle>{coding ? "New coding problem" : "New assignment"}</DialogTitle>
+            <p className="text-sm text-muted-foreground">
+              {coding
+                ? "Write the statement, a sample, and the tests students do not see. They solve it in the editor."
+                : "Due dates are stored in UTC. Overdue is calculated when someone reads the work."}
+            </p>
           </DialogHeader>
+          <div className="mb-3 inline-flex rounded-full border bg-card p-1">
+            <button
+              type="button"
+              className={cn("rounded-full px-3 py-1 text-sm", coding ? "bg-[hsl(var(--ink))] text-white" : "text-muted-foreground")}
+              onClick={() => {
+                setCoding(true);
+                if (!form.getValues("language")) {
+                  form.setValue("language", "python");
+                  form.setValue("starterCode", starterFor("python"));
+                  form.setValue("problemDifficulty", "EASY");
+                }
+                if (form.getValues("testCases").length === 0) {
+                  form.setValue("testCases", [{ name: "Example 1", input: "", expectedOutput: "", hidden: false }]);
+                }
+              }}
+            >
+              Coding problem
+            </button>
+            <button
+              type="button"
+              className={cn("rounded-full px-3 py-1 text-sm", coding ? "text-muted-foreground" : "bg-[hsl(var(--ink))] text-white")}
+              onClick={() => {
+                setCoding(false);
+                form.setValue("language", null);
+                form.setValue("problemDifficulty", null);
+                form.setValue("constraints", "");
+                form.setValue("starterCode", "");
+                form.setValue("testCases", []);
+              }}
+            >
+              Written or a file
+            </button>
+          </div>
           <form
             className="grid gap-3"
             onSubmit={form.handleSubmit(async (values) => {
@@ -261,7 +337,12 @@ export function AssignmentsPage() {
                 const created = await createAssignment({
                   ...values,
                   resourceId: values.resourceId || null,
-                  language: values.language || null,
+                  submissionType: coding ? "TEXT" : values.submissionType,
+                  language: coding ? values.language || "python" : null,
+                  problemDifficulty: coding ? values.problemDifficulty ?? "EASY" : null,
+                  constraints: coding ? values.constraints ?? "" : "",
+                  starterCode: coding ? values.starterCode ?? "" : "",
+                  testCases: coding ? values.testCases : [],
                 });
                 toast.success(`Saved “${created.title}” as a draft.`);
                 form.reset();
@@ -274,12 +355,38 @@ export function AssignmentsPage() {
             })}
           >
             <label className="space-y-1 text-sm">
-              <span>Title</span>
-              <Input {...form.register("title")} />
+              <span>{coding ? "Problem title" : "Title"}</span>
+              <Input placeholder={coding ? "Two Sum" : ""} {...form.register("title")} />
             </label>
+            {coding ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm">Difficulty</span>
+                {PROBLEM_DIFFICULTIES.map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-xs font-medium",
+                      form.watch("problemDifficulty") === level ? difficultyTone(level) : "text-muted-foreground",
+                    )}
+                    onClick={() => form.setValue("problemDifficulty", level)}
+                  >
+                    {PROBLEM_DIFFICULTY_LABEL[level]}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <label className="space-y-1 text-sm">
-              <span>What to do</span>
-              <Input {...form.register("description")} />
+              <span>{coding ? "Problem statement" : "What to do"}</span>
+              {coding ? (
+                <textarea
+                  className="min-h-36 w-full rounded-md border border-input bg-background px-3 py-2 text-sm leading-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  placeholder={"Given an array of integers nums and an integer target, return the indices of the two numbers that add up to target.\n\nYou may assume each input has exactly one solution."}
+                  {...form.register("description")}
+                />
+              ) : (
+                <Input {...form.register("description")} />
+              )}
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="space-y-1 text-sm">
@@ -304,16 +411,18 @@ export function AssignmentsPage() {
                 </NativeSelect>
               </label>
             </div>
-            <label className="space-y-1 text-sm">
-              <span>How it will be submitted</span>
-              <NativeSelect className={selectClass} {...form.register("submissionType")}>
-                {SUBMISSION_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {SUBMISSION_LABEL[type]}
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
+            {coding ? null : (
+              <label className="space-y-1 text-sm">
+                <span>How it will be submitted</span>
+                <NativeSelect className={selectClass} {...form.register("submissionType")}>
+                  {SUBMISSION_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {SUBMISSION_LABEL[type]}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+            )}
             <label className="space-y-1 text-sm">
               <span>Reading</span>
               <NativeSelect
@@ -430,38 +539,112 @@ export function AssignmentsPage() {
                 ))}
               </fieldset>
             ) : null}
-            <label className="space-y-1 text-sm">
-              <span>Language</span>
-              <Input
-                placeholder="Optional, for a coding task"
-                value={form.watch("language") ?? ""}
-                onChange={(event) => form.setValue("language", event.target.value.trim() === "" ? null : event.target.value)}
-              />
-            </label>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <p className="text-sm">Test cases</p>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => tests.append({ name: "", input: "", expectedOutput: "", hidden: false })}
-                >
-                  Add test case
-                </Button>
-              </div>
-              {tests.fields.map((field, index) => (
-                <div key={field.id} className="grid gap-2 rounded-md border p-3 sm:grid-cols-2">
-                  <Input placeholder="Name" {...form.register(`testCases.${index}.name`)} />
-                  <Input placeholder="Input" {...form.register(`testCases.${index}.input`)} />
-                  <Input placeholder="Expected output" {...form.register(`testCases.${index}.expectedOutput`)} />
-                  <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" {...form.register(`testCases.${index}.hidden`)} />
-                    Hidden
+            {coding ? (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="space-y-1 text-sm">
+                    <span>Language</span>
+                    <NativeSelect
+                      className={selectClass}
+                      value={form.watch("language") ?? "python"}
+                      onChange={(event) => {
+                        const next = event.target.value;
+                        const current = form.getValues("starterCode") ?? "";
+                        form.setValue("language", next);
+                        if (!current.trim() || isKnownStarter(current)) {
+                          form.setValue("starterCode", starterFor(next));
+                        }
+                      }}
+                    >
+                      {CODING_LANGUAGES.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </label>
+                  <label className="space-y-1 text-sm">
+                    <span>Constraints</span>
+                    <textarea
+                      className="min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs leading-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      placeholder={"2 <= nums.length <= 10^4\n-10^9 <= nums[i] <= 10^9"}
+                      {...form.register("constraints")}
+                    />
                   </label>
                 </div>
-              ))}
-            </div>
+                <label className="space-y-1 text-sm">
+                  <span>Starter code</span>
+                  <textarea
+                    className="min-h-36 w-full rounded-md border border-input bg-[hsl(var(--ink))] px-3 py-2 font-mono text-xs leading-5 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    spellCheck={false}
+                    {...form.register("starterCode")}
+                  />
+                </label>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm">Examples and hidden tests</p>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          tests.append({
+                            name: `Example ${tests.fields.filter((_, index) => !form.getValues(`testCases.${index}.hidden`)).length + 1}`,
+                            input: "",
+                            expectedOutput: "",
+                            hidden: false,
+                          })
+                        }
+                      >
+                        Add example
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          tests.append({
+                            name: `Hidden ${tests.fields.filter((_, index) => form.getValues(`testCases.${index}.hidden`)).length + 1}`,
+                            input: "",
+                            expectedOutput: "",
+                            hidden: true,
+                          })
+                        }
+                      >
+                        Add hidden test
+                      </Button>
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Examples are shown with their output, the way a sample is shown on LeetCode or HackerRank. Hidden tests stay on the server.
+                  </p>
+                  {tests.fields.map((field, index) => {
+                    const hidden = form.watch(`testCases.${index}.hidden`);
+                    return (
+                      <div key={field.id} className="space-y-2 rounded-xl border p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{hidden ? "Hidden test" : "Example"}</p>
+                          <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => tests.remove(index)}>
+                            Remove
+                          </button>
+                        </div>
+                        <textarea
+                          className="min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          placeholder="Input"
+                          {...form.register(`testCases.${index}.input`)}
+                        />
+                        <textarea
+                          className="min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          placeholder="Expected output"
+                          {...form.register(`testCases.${index}.expectedOutput`)}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            ) : null}
             {formError(form.formState.errors) ? <p className="text-sm text-destructive">{formError(form.formState.errors)}</p> : null}
             {error ? <p className="text-sm text-destructive">{error}</p> : null}
             <div className="flex justify-end gap-2 pt-2">

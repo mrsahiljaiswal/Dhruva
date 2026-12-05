@@ -9,7 +9,7 @@ import { AppError } from "../../middleware/errors.js";
 import type { CohortRepository } from "../cohorts/repository.js";
 import type { AssignmentRepository } from "../mentors/assignments.js";
 import { canViewResource, type ResourceViewer } from "../resources/access.js";
-import { stripHtml } from "../resources/markdown.js";
+import { stripActiveContent, stripHtml } from "../resources/markdown.js";
 import type { ResourceRepository } from "../resources/repository.js";
 import type { UserRecord, UserRepository } from "../users/repository.js";
 import type { Role, UserStatus } from "@dhruva/shared";
@@ -67,7 +67,7 @@ function cleanPath(input: LearningPathWrite): PathWrite {
 function cleanAssignment(input: CreateAssignmentInput): WorkWrite {
   return {
     title: stripHtml(input.title),
-    description: stripHtml(input.description),
+    description: stripActiveContent(input.description),
     resourceId: input.resourceId,
     targetType: input.targetType,
     targetIds: unique(input.targetIds),
@@ -76,10 +76,13 @@ function cleanAssignment(input: CreateAssignmentInput): WorkWrite {
     priority: input.priority,
     submissionType: input.submissionType,
     language: input.language ? stripHtml(input.language) : null,
+    problemDifficulty: input.problemDifficulty ?? null,
+    constraints: stripActiveContent(input.constraints ?? ""),
+    starterCode: stripActiveContent(input.starterCode ?? ""),
     testCases: input.testCases.map((item) => ({
       name: stripHtml(item.name),
-      input: stripHtml(item.input),
-      expectedOutput: stripHtml(item.expectedOutput),
+      input: stripActiveContent(item.input),
+      expectedOutput: stripActiveContent(item.expectedOutput),
       hidden: item.hidden,
     })),
     rubric: input.rubric.map((item) => ({ criterion: stripHtml(item.criterion), maxPoints: item.maxPoints })),
@@ -98,6 +101,9 @@ function mergedAssignment(current: WorkRecord, patch: UpdateAssignmentInput): Cr
     priority: patch.priority ?? current.priority,
     submissionType: patch.submissionType ?? current.submissionType,
     language: patch.language === undefined ? current.language : patch.language,
+    problemDifficulty: patch.problemDifficulty === undefined ? current.problemDifficulty : patch.problemDifficulty,
+    constraints: patch.constraints === undefined ? current.constraints : patch.constraints,
+    starterCode: patch.starterCode === undefined ? current.starterCode : patch.starterCode,
     testCases: patch.testCases ?? current.testCases,
     rubric: patch.rubric ?? current.rubric,
   });

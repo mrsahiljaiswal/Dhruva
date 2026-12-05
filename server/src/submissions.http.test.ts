@@ -208,6 +208,7 @@ describe("submissions and review", () => {
 
     await publish(admin, {
       ...assignmentBody(cohort.id, "Explain arrays", "TEXT", resourceId),
+      language: "python",
       testCases: [
         { name: "sample", input: "1", expectedOutput: "2", hidden: false },
         { name: "hidden", input: "9", expectedOutput: "secret-output", hidden: true },

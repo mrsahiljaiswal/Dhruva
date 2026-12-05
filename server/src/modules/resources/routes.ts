@@ -1,6 +1,7 @@
 import {
   attachFileSchema,
   createResourceSchema,
+  httpUrlSchema,
   publishResourceSchema,
   resourceListQuerySchema,
   updateResourceSchema,
@@ -16,6 +17,7 @@ import type { CohortRepository } from "../cohorts/repository.js";
 import type { AssignmentRepository } from "../mentors/assignments.js";
 import { asyncRoute } from "../auth/session.js";
 import type { UserRepository } from "../users/repository.js";
+import { previewLink } from "./link-preview.js";
 import type { ResourceRepository } from "./repository.js";
 import { createResourceService, type ResourceGrantSource } from "./service.js";
 import type { UploadIntentRepository } from "./uploads.js";
@@ -56,6 +58,7 @@ export function createResourceRouter(options: {
   storage: ObjectStorage;
   bus: EventBus;
   grants?: ResourceGrantSource;
+  fetchImpl?: typeof fetch;
 }): Router {
   const router = Router();
   const guard = authenticate(options.users);
@@ -109,6 +112,22 @@ export function createResourceRouter(options: {
     asyncRoute(async (req, res) => {
       const slot = await resources.requestUpload(req.user!.id, req.body, req.id);
       res.status(201).json({ data: slot });
+    }),
+  );
+
+  router.get(
+    "/resources/link-preview",
+    guard,
+    authorize("resources.create"),
+    asyncRoute(async (req, res) => {
+      const parsed = httpUrlSchema.safeParse(req.query.url);
+      const preview = parsed.success ? await previewLink(parsed.data, options.fetchImpl) : null;
+      if (!preview) {
+        throw new AppError(400, "VALIDATION_ERROR", "Request validation failed.", [
+          { path: "url", message: "Use an http or https link." },
+        ]);
+      }
+      res.json({ data: preview });
     }),
   );
 

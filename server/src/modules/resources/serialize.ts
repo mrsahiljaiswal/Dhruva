@@ -32,6 +32,7 @@ export function summarizeResource(resource: ResourceRecord, viewer: ResourceView
     publishedAt: iso(resource.publishedAt),
     updatedAt: resource.updatedAt.toISOString(),
     attachmentCount: resource.attachments.length,
+    externalLink: resource.externalLink,
   };
 }
 
@@ -40,7 +41,6 @@ export function presentResource(resource: ResourceRecord, viewer: ResourceViewer
   return {
     ...summarizeResource(resource, viewer),
     content: resource.content,
-    externalLink: resource.externalLink,
     attachments: resource.attachments,
     language: resource.language,
     testCases: resource.type === "CODING_EXERCISE" ? visibleTests(resource.testCases, reveal) : [],

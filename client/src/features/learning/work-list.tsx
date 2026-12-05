@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/features/auth/auth-context";
 import { useLiveRefresh } from "@/lib/live";
 import { ApiError, getMyAssignments, getStudentAssignments } from "./api";
+import { PROBLEM_DIFFICULTY_LABEL, difficultyTone, languageLabel } from "./coding-problem";
 
 function formatDue(value: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
@@ -75,7 +76,17 @@ export function WorkList({ studentId }: { studentId?: string }) {
               <Link className="font-semibold hover:text-primary" to={href(row.id)}>
                 {row.assignment.title}
               </Link>
-              <p className="mt-1 text-sm text-muted-foreground">{row.assignment.description}</p>
+              <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{row.assignment.description}</p>
+              {row.assignment.language ? (
+                <p className="mt-2 flex flex-wrap gap-2 text-xs">
+                  {row.assignment.problemDifficulty ? (
+                    <span className={`rounded-full border px-2 py-0.5 font-medium ${difficultyTone(row.assignment.problemDifficulty)}`}>
+                      {PROBLEM_DIFFICULTY_LABEL[row.assignment.problemDifficulty]}
+                    </span>
+                  ) : null}
+                  <span className="rounded-full bg-muted px-2 py-0.5 font-mono">{languageLabel(row.assignment.language)}</span>
+                </p>
+              ) : null}
               <p className="mt-2 text-sm">Due {formatDue(row.assignment.dueDate)}</p>
               {row.assignment.resourceId && !studentId ? (
                 <Link className="mt-2 inline-block text-sm font-medium text-primary hover:underline" to={`/student/resources/${row.assignment.resourceId}`}>

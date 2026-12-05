@@ -1,5 +1,5 @@
 import type { ResourceDetail } from "@dhruva/shared";
-import { BookOpenText, Clock, ExternalLink, Gauge } from "lucide-react";
+import { BookOpenText, Clock, Gauge } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { CircuitLines } from "@/components/art/code-art";
@@ -12,20 +12,13 @@ import { ApiError, downloadResource, getResource } from "./api";
 import { DIFFICULTY_LABELS, TYPE_LABELS, libraryBase } from "./labels";
 import { DoubtSection } from "@/features/discussions/doubt-section";
 import { MarkdownBody } from "./markdown-body";
+import { LinkShowcase, linkOf } from "./link-card";
 
 function formatSize(bytes: number): string {
   if (bytes < 1024 * 1024) {
     return `${Math.max(1, Math.ceil(bytes / 1024))} KB`;
   }
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function linkHost(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
 }
 
 export function ResourceDetailPage() {
@@ -84,6 +77,7 @@ export function ResourceDetailPage() {
     return <Spinner />;
   }
 
+  const link = linkOf(resource.externalLink);
   const showChecks = resource.type === "CODING_EXERCISE" && (resource.language || resource.testCases.length > 0);
 
   return (
@@ -123,21 +117,14 @@ export function ResourceDetailPage() {
         </div>
       </header>
 
-      <div className="space-y-6 rounded-3xl border bg-card p-6 shadow-card sm:p-8">
-        {resource.description ? <p className="text-lg leading-relaxed text-foreground/80">{resource.description}</p> : null}
-        {resource.externalLink ? (
-          <a
-            href={resource.externalLink}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary/10 px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/15"
-            target="_blank"
-            rel="noreferrer"
-          >
-            <ExternalLink className="h-4 w-4" aria-hidden />
-            Open {linkHost(resource.externalLink)}
-          </a>
-        ) : null}
-        <MarkdownBody source={resource.content} />
-      </div>
+      {link ? <LinkShowcase link={link} title={resource.title} difficulty={resource.difficulty} tags={resource.tags} /> : null}
+
+      {resource.description || resource.content.trim() ? (
+        <div className="space-y-6 rounded-3xl border bg-card p-6 shadow-card sm:p-8">
+          {resource.description ? <p className="text-lg leading-relaxed text-foreground/80">{resource.description}</p> : null}
+          <MarkdownBody source={resource.content} />
+        </div>
+      ) : null}
 
       {showChecks ? (
         <section className="space-y-3 border-t pt-6">

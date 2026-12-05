@@ -2,10 +2,12 @@ import {
   API_PREFIX,
   CSRF_HEADER,
   downloadLinkResponseSchema,
+  linkPreviewResponseSchema,
   resourceListResponseSchema,
   resourceResponseSchema,
   uploadSlotResponseSchema,
   type CreateResourceInput,
+  type LinkPreview,
   type PublishResourceInput,
   type ResourceDetail,
   type ResourceMimeType,
@@ -143,6 +145,12 @@ export async function downloadResource(id: string, storageKey: string): Promise<
   const params = new URLSearchParams({ storageKey });
   const response = await request(`/resources/${id}/download?${params.toString()}`);
   return downloadLinkResponseSchema.parse(await response.json()).data;
+}
+
+export async function previewLink(url: string, signal?: AbortSignal): Promise<LinkPreview> {
+  const params = new URLSearchParams({ url });
+  const response = await request(`/resources/link-preview?${params.toString()}`, { signal });
+  return linkPreviewResponseSchema.parse(await response.json()).data;
 }
 
 export function isAllowedResourceFile(file: File): file is File & { type: ResourceMimeType } {

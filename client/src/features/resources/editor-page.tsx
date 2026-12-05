@@ -5,11 +5,15 @@ import {
   RESOURCE_TYPES,
   VISIBILITIES,
   createResourceSchema,
+  httpUrlSchema,
+  parseResourceLink,
   type CreateResourceInput,
+  type LinkPreview,
   type ResourceDetail,
   type Visibility,
 } from "@dhruva/shared";
-import { useEffect, useState } from "react";
+import { Link2, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { BackLink } from "@/components/ui/back-link";
@@ -25,11 +29,21 @@ import {
   createResource,
   getResource,
   isAllowedResourceFile,
+  previewLink,
   publishResource,
   updateResource,
   uploadResourceFile,
 } from "./api";
 import { DIFFICULTY_LABELS, TYPE_LABELS, fieldClass, libraryBase } from "./labels";
+import { ResourceMedia } from "./link-card";
+
+function previewable(text: string) {
+  const value = text.trim();
+  if (!httpUrlSchema.safeParse(value).success || !new URL(value).hostname.includes(".")) {
+    return null;
+  }
+  return parseResourceLink(value);
+}
 
 const emptyResource: CreateResourceInput = {
   title: "",
@@ -71,6 +85,66 @@ export function ResourceEditorPage() {
   const tests = useFieldArray({ control: form.control, name: "testCases" });
   const type = form.watch("type");
   const reset = form.reset;
+  const { getValues, setValue } = form;
+  const [linkText, setLinkText] = useState("");
+  const [typedLink, setTypedLink] = useState<string | null>(null);
+  const [fetchingLink, setFetchingLink] = useState(false);
+  const autoTitle = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (typedLink === null || !previewable(typedLink)) {
+      return;
+    }
+    const controller = new AbortController();
+    const apply = (preview: LinkPreview) => {
+      const current = getValues("type");
+      if (preview.kind === "YOUTUBE") {
+        setValue("type", "VIDEO");
+      } else if (preview.kind === "LEETCODE") {
+        setValue("type", "CODING_EXERCISE");
+      } else if (current === "VIDEO" || current === "CODING_EXERCISE") {
+        setValue("type", "ARTICLE");
+      }
+      const title = getValues("title").trim();
+      if (preview.title && (!title || title === autoTitle.current)) {
+        setValue("title", preview.title.slice(0, 200), { shouldValidate: true });
+        autoTitle.current = preview.title.slice(0, 200);
+      }
+      if (preview.difficulty) {
+        setValue("difficulty", preview.difficulty);
+      }
+      if (preview.topics.length > 0 && !getValues("topic").trim()) {
+        setValue("topic", preview.topics[0]!, { shouldValidate: true });
+      }
+      if (preview.topics.length > 0 && getValues("tags").length === 0) {
+        setValue("tags", preview.topics);
+        setTagText(preview.topics.join(", "));
+      }
+      if (preview.author && !getValues("description").trim()) {
+        setValue("description", `By ${preview.author}`);
+      }
+    };
+    const timer = setTimeout(() => {
+      setFetchingLink(true);
+      void previewLink(typedLink.trim(), controller.signal)
+        .then((preview) => {
+          if (!controller.signal.aborted) {
+            apply(preview);
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setFetchingLink(false);
+          }
+        });
+    }, 400);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+      setFetchingLink(false);
+    };
+  }, [getValues, setValue, typedLink]);
 
   useEffect(() => {
     if (!id || !canManage) {
@@ -84,6 +158,7 @@ export function ResourceEditorPage() {
         }
         setResource(found);
         setTagText(found.tags.join(", "));
+        setLinkText(found.externalLink ?? "");
         reset({
           title: found.title,
           description: found.description,
@@ -251,8 +326,8 @@ export function ResourceEditorPage() {
 
   const choices = visibility === "COHORT" ? cohorts : visibility === "MENTOR_GROUP" ? mentors : students;
   const archived = resource?.status === "ARCHIVED";
-  const showLink = type === "EXTERNAL_LINK" || type === "VIDEO" || Boolean(form.watch("externalLink"));
   const difficulty = form.watch("difficulty");
+  const linkPreview = previewable(linkText);
   const label = "text-xs font-medium uppercase tracking-wider text-muted-foreground";
 
   return (
@@ -268,6 +343,47 @@ export function ResourceEditorPage() {
 
       <form className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_17rem]" onSubmit={form.handleSubmit((values) => persist(values, false))}>
         <div className="space-y-5">
+          <div className="space-y-3 rounded-2xl border border-dashed border-primary/30 bg-secondary/40 p-4">
+            <label className="block space-y-2">
+              <span className={label}>Link</span>
+              <span className="relative block">
+                <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input
+                  className="h-12 bg-background pl-10 pr-10"
+                  value={linkText}
+                  disabled={archived}
+                  placeholder="Paste a YouTube video, LeetCode problem, or article link"
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setLinkText(value);
+                    setTypedLink(value);
+                    form.setValue("externalLink", value.trim() === "" ? null : value.trim(), { shouldValidate: value.trim() !== "" });
+                  }}
+                />
+                {fetchingLink ? (
+                  <Loader2 className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" aria-label="Reading the link" />
+                ) : null}
+              </span>
+            </label>
+            {form.formState.errors.externalLink ? (
+              <p className="text-sm text-destructive">{form.formState.errors.externalLink.message}</p>
+            ) : null}
+            {linkPreview ? (
+              <div className="overflow-hidden rounded-xl border bg-card shadow-card sm:max-w-sm">
+                <ResourceMedia link={linkPreview} difficulty={difficulty} minutes={form.watch("estimatedDurationMin") || 0} />
+                <div className="px-4 py-3">
+                  <p className="line-clamp-2 font-semibold leading-snug">{form.watch("title") || "Untitled"}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {TYPE_LABELS[type]} · {DIFFICULTY_LABELS[difficulty]}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                A YouTube link becomes a video card, a LeetCode link becomes a problem card, and the title fills in for you.
+              </p>
+            )}
+          </div>
           <label className="block space-y-2">
             <span className={label}>Title</span>
             <Input className="h-12 text-lg" {...form.register("title")} disabled={archived} />
@@ -283,9 +399,13 @@ export function ResourceEditorPage() {
             />
           </label>
           <label className="block space-y-2">
-            <span className={label}>Body</span>
+            <span className={label}>{linkPreview ? "Notes for students" : "Body"}</span>
             <textarea
-              className="min-h-80 w-full rounded-md border border-input bg-background px-3 py-3 text-base leading-7 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              placeholder={linkPreview ? "Optional. What to look for, or how to approach it." : undefined}
+              className={cn(
+                linkPreview ? "min-h-40" : "min-h-80",
+                "w-full rounded-md border border-input bg-background px-3 py-3 text-base leading-7 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              )}
               {...form.register("content")}
               disabled={archived}
             />
@@ -412,21 +532,6 @@ export function ResourceEditorPage() {
               }}
             />
           </label>
-          {showLink ? (
-            <label className="block space-y-2">
-              <span className={label}>Link</span>
-              <Input
-                value={form.watch("externalLink") ?? ""}
-                disabled={archived}
-                placeholder="https://"
-                onChange={(event) => form.setValue("externalLink", event.target.value.trim() === "" ? null : event.target.value)}
-              />
-              {form.formState.errors.externalLink ? (
-                <span className="text-sm text-destructive">{form.formState.errors.externalLink.message}</span>
-              ) : null}
-            </label>
-          ) : null}
-
           {!archived ? (
             <div className="space-y-3 border-t pt-5">
               {user.role === "ADMIN" ? (

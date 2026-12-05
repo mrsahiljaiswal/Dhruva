@@ -10,7 +10,14 @@ export function visibleTests(cases: WorkTestCase[], reveal: boolean) {
   if (reveal) {
     return cases;
   }
-  return cases.filter((item) => !item.hidden).map((item) => ({ name: item.name, input: item.input, hidden: false as const }));
+  return cases
+    .filter((item) => !item.hidden)
+    .map((item) => ({
+      name: item.name,
+      input: item.input,
+      expectedOutput: item.expectedOutput,
+      hidden: false as const,
+    }));
 }
 
 export function summarizePath(path: PathRecord): LearningPathSummary {
@@ -65,6 +72,9 @@ export function presentAssignment(assignment: WorkRecord, recipientCount: number
     priority: assignment.priority,
     submissionType: assignment.submissionType,
     language: assignment.language,
+    problemDifficulty: assignment.problemDifficulty,
+    constraints: assignment.constraints,
+    starterCode: assignment.starterCode,
     testCases: visibleTests(assignment.testCases, true),
     rubric: assignment.rubric,
     status: assignment.status,
@@ -99,7 +109,11 @@ export function presentRecipient(
       priority: assignment.priority,
       submissionType: assignment.submissionType,
       language: assignment.language,
+      problemDifficulty: assignment.problemDifficulty,
+      constraints: assignment.constraints,
+      starterCode: assignment.starterCode,
       testCases: visibleTests(assignment.testCases, revealTests),
+      hiddenTestCount: assignment.testCases.filter((item) => item.hidden).length,
       rubric: assignment.rubric,
       status: assignment.status,
     },

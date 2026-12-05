@@ -33,6 +33,9 @@ describe("reconcileRecipients", () => {
       priority: "NORMAL",
       submissionType: "TEXT",
       language: null,
+      problemDifficulty: null,
+      constraints: "",
+      starterCode: "",
       testCases: [],
       rubric: [],
     });

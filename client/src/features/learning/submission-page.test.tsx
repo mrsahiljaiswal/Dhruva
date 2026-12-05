@@ -37,8 +37,12 @@ function recipient(state: string) {
       dueDate: "2026-08-20T00:00:00.000Z",
       priority: "NORMAL",
       submissionType: "TEXT",
-      language: null,
-      testCases: [],
+      language: null as string | null,
+      problemDifficulty: null as "EASY" | "MEDIUM" | "HARD" | null,
+      constraints: "",
+      starterCode: "",
+      testCases: [] as { name: string; input: string; expectedOutput?: string; hidden: boolean }[],
+      hiddenTestCount: 0,
       rubric: [{ criterion: "Correctness", maxPoints: 10 }],
       status: "PUBLISHED",
     },
@@ -192,5 +196,79 @@ describe("mentor review", () => {
       feedback: "Clear explanation.",
       score: 8,
     });
+  });
+});
+
+describe("coding problem", () => {
+  beforeEach(() => {
+    let state = "NOT_STARTED";
+    let revisions: ReturnType<typeof revision>[] = [];
+    const problem = recipient("NOT_STARTED");
+    problem.assignment = {
+      ...problem.assignment,
+      title: "Two Sum",
+      description: "Return the indices of the two numbers that add up to target.",
+      language: "python",
+      problemDifficulty: "EASY",
+      constraints: "2 <= nums.length <= 10^4",
+      starterCode: "def solve():\n    pass\n",
+      testCases: [{ name: "Example 1", input: "nums = [2,7,11,15], target = 9", expectedOutput: "[0,1]", hidden: false }],
+      hiddenTestCount: 2,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = (init?.method ?? "GET").toUpperCase();
+        if (url.includes("/auth/csrf")) {
+          return json({ data: { csrfToken: "csrf-token" } });
+        }
+        if (url.includes("/auth/me")) {
+          return json({ data: student });
+        }
+        if (url.includes("/assignments") && !url.includes("/submissions")) {
+          return json({ data: [{ ...problem, state }] });
+        }
+        if (url.includes("/start")) {
+          state = "IN_PROGRESS";
+          return json({ data: { ...problem, state } });
+        }
+        if (url.includes("/submissions") && method === "POST") {
+          const body = JSON.parse(String(init?.body)) as { textAnswer: string };
+          state = "SUBMITTED";
+          revisions = [revision(body.textAnswer)];
+          return json({ data: { revision: revisions[0], recipient: { ...problem, state } } }, 201);
+        }
+        if (url.includes("/submissions")) {
+          return json({ data: revisions });
+        }
+        return json({ data: [] });
+      }),
+    );
+  });
+
+  it("shows the sample and submits the code from the editor", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/student/assignments/recipient-1"]}>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("heading", { name: "Two Sum" })).toBeInTheDocument();
+    expect(screen.getByText("Easy")).toBeInTheDocument();
+    expect(screen.getByText("Input")).toBeInTheDocument();
+    expect(screen.getByText("nums = [2,7,11,15], target = 9")).toBeInTheDocument();
+    expect(screen.getByText("[0,1]")).toBeInTheDocument();
+    expect(screen.getByText(/2 hidden tests/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Start solving" }));
+    const editor = await screen.findByRole("textbox", { name: "Solution" });
+    expect(editor).toHaveValue("def solve():\n    pass\n");
+    await user.clear(editor);
+    await user.type(editor, "print(0)");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    expect(await screen.findAllByText("print(0)")).toHaveLength(2);
+    expect(screen.getByText("Submitted")).toBeInTheDocument();
   });
 });

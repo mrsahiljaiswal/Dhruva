@@ -37,6 +37,7 @@ function summary(title: string): ResourceSummary {
     publishedAt: "2026-11-26T00:00:00.000Z",
     updatedAt: "2026-11-26T00:00:00.000Z",
     attachmentCount: 0,
+    externalLink: null,
   };
 }
 

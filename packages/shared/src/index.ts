@@ -399,12 +399,12 @@ export const resourceSummarySchema = z.object({
   publishedAt: z.string().nullable(),
   updatedAt: z.string(),
   attachmentCount: z.number(),
+  externalLink: z.string().nullable(),
 });
 export type ResourceSummary = z.infer<typeof resourceSummarySchema>;
 
 export const resourceDetailSchema = resourceSummarySchema.extend({
   content: z.string(),
-  externalLink: z.string().nullable(),
   attachments: z.array(resourceAttachmentSchema),
   language: z.string().nullable(),
   testCases: z.array(visibleTestCaseSchema),
@@ -441,6 +441,67 @@ export const downloadLinkResponseSchema = z.object({
   }),
 });
 
+export type ResourceLink =
+  | { kind: "YOUTUBE"; url: string; videoId: string }
+  | { kind: "LEETCODE"; url: string; slug: string }
+  | { kind: "WEB"; url: string; host: string };
+
+const YOUTUBE_HOSTS = new Set(["youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com"]);
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+
+export function parseResourceLink(raw: string): ResourceLink | null {
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return null;
+  }
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  const segments = url.pathname.split("/").filter(Boolean);
+  let videoId: string | null = null;
+  if (host === "youtu.be") {
+    videoId = segments[0] ?? null;
+  } else if (YOUTUBE_HOSTS.has(host)) {
+    videoId =
+      segments[0] === "watch"
+        ? url.searchParams.get("v")
+        : ["shorts", "embed", "live", "v"].includes(segments[0] ?? "")
+          ? (segments[1] ?? null)
+          : null;
+  }
+  if (videoId && YOUTUBE_ID.test(videoId)) {
+    return { kind: "YOUTUBE", url: `https://www.youtube.com/watch?v=${videoId}`, videoId };
+  }
+  if ((host === "leetcode.com" || host === "leetcode.cn") && segments[0] === "problems" && /^[a-z0-9-]+$/.test(segments[1] ?? "")) {
+    const slug = segments[1]!;
+    return { kind: "LEETCODE", url: `https://${host}/problems/${slug}/`, slug };
+  }
+  return { kind: "WEB", url: url.toString(), host };
+}
+
+export function titleFromSlug(slug: string): string {
+  return slug
+    .split("-")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+export const linkPreviewSchema = z.object({
+  kind: z.enum(["YOUTUBE", "LEETCODE", "WEB"]),
+  url: z.string(),
+  title: z.string().nullable(),
+  author: z.string().nullable(),
+  difficulty: difficultySchema.nullable(),
+  topics: z.array(z.string()),
+});
+export type LinkPreview = z.infer<typeof linkPreviewSchema>;
+
+export const linkPreviewResponseSchema = z.object({ data: linkPreviewSchema });
+
 export const DAY_ITEM_KINDS = ["RESOURCE", "ASSIGNMENT", "ASSESSMENT"] as const;
 export const dayItemKindSchema = z.enum(DAY_ITEM_KINDS);
 export type DayItemKind = z.infer<typeof dayItemKindSchema>;
@@ -456,6 +517,10 @@ export type Priority = z.infer<typeof prioritySchema>;
 export const SUBMISSION_TYPES = ["TEXT", "FILE", "REPOSITORY", "EDITOR_LINK", "NONE"] as const;
 export const submissionTypeSchema = z.enum(SUBMISSION_TYPES);
 export type SubmissionType = z.infer<typeof submissionTypeSchema>;
+
+export const PROBLEM_DIFFICULTIES = ["EASY", "MEDIUM", "HARD"] as const;
+export const problemDifficultySchema = z.enum(PROBLEM_DIFFICULTIES);
+export type ProblemDifficulty = z.infer<typeof problemDifficultySchema>;
 
 export const SUBMISSION_STATUSES = ["PENDING", "APPROVED", "REVISION_REQUESTED"] as const;
 export const submissionStatusSchema = z.enum(SUBMISSION_STATUSES);
@@ -620,6 +685,9 @@ const assignmentWriteObject = z
     priority: prioritySchema,
     submissionType: submissionTypeSchema,
     language: z.string().trim().min(1).max(40).nullable(),
+    problemDifficulty: problemDifficultySchema.nullable().optional(),
+    constraints: z.string().max(8_000).optional(),
+    starterCode: z.string().max(50_000).optional(),
     testCases: z.array(testCaseSchema).max(50),
     rubric: z.array(rubricCriterionSchema).max(20),
   })
@@ -638,6 +706,26 @@ export const createAssignmentSchema = assignmentWriteObject.superRefine((value, 
       code: z.ZodIssueCode.custom,
       path: ["branches"],
       message: "Branches are only used when the target is a branch.",
+    });
+  }
+  const coding =
+    Boolean(value.language) ||
+    Boolean(value.starterCode?.trim()) ||
+    Boolean(value.constraints?.trim()) ||
+    value.problemDifficulty != null ||
+    value.testCases.length > 0;
+  if (coding && !value.language) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["language"],
+      message: "A coding problem needs a language.",
+    });
+  }
+  if (value.language && !value.testCases.some((item) => !item.hidden)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["testCases"],
+      message: "Add a sample with input and expected output.",
     });
   }
 });
@@ -661,6 +749,9 @@ export const assignmentDefinitionSchema = z.object({
   priority: prioritySchema,
   submissionType: submissionTypeSchema,
   language: z.string().nullable(),
+  problemDifficulty: problemDifficultySchema.nullable().default(null),
+  constraints: z.string().default(""),
+  starterCode: z.string().default(""),
   testCases: z.array(visibleTestCaseSchema),
   rubric: z.array(rubricCriterionSchema),
   status: resourceStatusSchema,
@@ -689,7 +780,11 @@ export const recipientViewSchema = z.object({
     priority: prioritySchema,
     submissionType: submissionTypeSchema,
     language: z.string().nullable(),
+    problemDifficulty: problemDifficultySchema.nullable().default(null),
+    constraints: z.string().default(""),
+    starterCode: z.string().default(""),
     testCases: z.array(visibleTestCaseSchema),
+    hiddenTestCount: z.number().int().nonnegative().default(0),
     rubric: z.array(rubricCriterionSchema),
     status: resourceStatusSchema,
   }),

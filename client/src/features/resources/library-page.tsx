@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { ApiError, listResources } from "./api";
 import { DIFFICULTY_LABELS, TYPE_LABELS, difficultyAccent, libraryBase } from "./labels";
 import { useLiveRefresh } from "@/lib/live";
+import { ResourceMedia, linkOf } from "./link-card";
 
 const TABS: ResourceStatus[] = ["DRAFT", "PUBLISHED", "ARCHIVED"];
 
@@ -115,28 +116,36 @@ export function ResourceLibraryPage() {
         </p>
       ) : null}
       {rows && rows.data.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {rows.data.map((resource) => (
-            <Link
-              key={resource.id}
-              to={`${base}/${resource.id}`}
-              aria-label={resource.title}
-              className={cn(
-                "flex flex-col rounded-2xl border border-l-4 bg-card p-5 shadow-card transition-transform hover:-translate-y-0.5",
-                difficultyAccent(resource.difficulty),
-              )}
-            >
-              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{resource.topic}</p>
-              <h2 className="mt-2 text-lg font-semibold leading-snug">{resource.title}</h2>
-              {resource.description ? (
-                <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{resource.description}</p>
-              ) : null}
-              <p className="mt-4 text-xs text-muted-foreground">
-                {TYPE_LABELS[resource.type]} · {DIFFICULTY_LABELS[resource.difficulty]} · {resource.estimatedDurationMin} min
-                {resource.attachmentCount > 0 ? ` · ${resource.attachmentCount} file${resource.attachmentCount === 1 ? "" : "s"}` : ""}
-              </p>
-            </Link>
-          ))}
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {rows.data.map((resource) => {
+            const link = linkOf(resource.externalLink);
+            return (
+              <Link
+                key={resource.id}
+                to={`${base}/${resource.id}`}
+                aria-label={resource.title}
+                className={cn(
+                  "group flex flex-col overflow-hidden rounded-2xl border bg-card shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-xl",
+                  link ? null : cn("border-l-4", difficultyAccent(resource.difficulty)),
+                )}
+              >
+                {link ? (
+                  <ResourceMedia link={link} difficulty={resource.difficulty} minutes={resource.estimatedDurationMin} />
+                ) : null}
+                <div className="flex flex-1 flex-col p-5">
+                  <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{resource.topic}</p>
+                  <h2 className="mt-2 line-clamp-2 text-lg font-semibold leading-snug">{resource.title}</h2>
+                  {resource.description ? (
+                    <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{resource.description}</p>
+                  ) : null}
+                  <p className="mt-auto pt-4 text-xs text-muted-foreground">
+                    {TYPE_LABELS[resource.type]} · {DIFFICULTY_LABELS[resource.difficulty]} · {resource.estimatedDurationMin} min
+                    {resource.attachmentCount > 0 ? ` · ${resource.attachmentCount} file${resource.attachmentCount === 1 ? "" : "s"}` : ""}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       ) : null}
       {rows && rows.total > rows.limit ? (

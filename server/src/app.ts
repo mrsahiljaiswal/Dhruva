@@ -148,7 +148,16 @@ export function createApp(deps: AppDeps): Express {
     });
     next();
   });
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          "img-src": ["'self'", "data:", "https://i.ytimg.com", "https://www.google.com", "https://*.gstatic.com"],
+          "frame-src": ["https://www.youtube-nocookie.com"],
+        },
+      },
+    }),
+  );
   app.use(
     cors({
       origin(origin, callback) {

@@ -171,6 +171,9 @@ const codingAssignment = {
   priority: "NORMAL",
   submissionType: "EDITOR_LINK",
   language: "python",
+  problemDifficulty: "EASY",
+  constraints: "1 <= a, b <= 10^9",
+  starterCode: "a, b = map(int, input().split())\nprint(a + b)\n",
   testCases: [
     { name: "sample", input: "1 2", expectedOutput: "3", hidden: false },
     { name: "hidden", input: "4 5", expectedOutput: "secret-output", hidden: true },
@@ -258,8 +261,13 @@ describe("learning paths and assignments", () => {
     expect(mine.body.data[0].overdue).toBe(false);
     expect(mine.body.data[0].state).toBe("NOT_STARTED");
     expect(JSON.stringify(mine.body.data)).not.toContain("secret-output");
-    expect(JSON.stringify(mine.body.data)).not.toContain("expectedOutput");
-    expect(mine.body.data[0].assignment.testCases).toEqual([{ name: "sample", input: "1 2", hidden: false }]);
+    expect(mine.body.data[0].assignment.testCases).toEqual([
+      { name: "sample", input: "1 2", expectedOutput: "3", hidden: false },
+    ]);
+    expect(mine.body.data[0].assignment.hiddenTestCount).toBe(1);
+    expect(mine.body.data[0].assignment.starterCode).toContain("print(a + b)");
+    expect(mine.body.data[0].assignment.constraints).toBe("1 <= a, b <= 10^9");
+    expect(mine.body.data[0].assignment.problemDifficulty).toBe("EASY");
 
     const branchOnly = await admin.agent.post("/api/v1/assignments").set("x-csrf-token", admin.token).send({
       ...codingAssignment,
@@ -270,6 +278,9 @@ describe("learning paths and assignments", () => {
       branches: ["ECE"],
       dueDate: "2026-08-02T00:00:00.000Z",
       language: null,
+      problemDifficulty: null,
+      constraints: "",
+      starterCode: "",
       testCases: [],
     });
     const branchPublished = await admin.agent
@@ -300,6 +311,9 @@ describe("learning paths and assignments", () => {
       branches: [],
       dueDate: "2026-08-03T00:00:00.000Z",
       language: null,
+      problemDifficulty: null,
+      constraints: "",
+      starterCode: "",
       testCases: [],
     });
     expect(blocked.status).toBe(403);
@@ -314,6 +328,9 @@ describe("learning paths and assignments", () => {
       branches: [],
       dueDate: "2026-08-03T00:00:00.000Z",
       language: null,
+      problemDifficulty: null,
+      constraints: "",
+      starterCode: "",
       testCases: [],
     });
     expect(own.status).toBe(201);
@@ -353,6 +370,9 @@ describe("learning paths and assignments", () => {
       branches: [],
       dueDate: "2026-09-01T00:00:00.000Z",
       language: null,
+      problemDifficulty: null,
+      constraints: "",
+      starterCode: "",
       testCases: [],
     });
     expect(cohortTask.status).toBe(201);
@@ -367,6 +387,9 @@ describe("learning paths and assignments", () => {
       branches: [],
       dueDate: "2026-09-01T00:00:00.000Z",
       language: null,
+      problemDifficulty: null,
+      constraints: "",
+      starterCode: "",
       testCases: [],
     });
     await admin.agent
@@ -395,6 +418,9 @@ describe("learning paths and assignments", () => {
       branches: [],
       dueDate: "2026-09-02T00:00:00.000Z",
       language: null,
+      problemDifficulty: null,
+      constraints: "",
+      starterCode: "",
       testCases: [],
     });
     expect(group.status).toBe(201);

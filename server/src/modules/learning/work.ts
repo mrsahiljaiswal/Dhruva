@@ -1,4 +1,12 @@
-import type { AssignmentTarget, Branch, Priority, RecipientState, ResourceStatus, SubmissionType } from "@dhruva/shared";
+import type {
+  AssignmentTarget,
+  Branch,
+  Priority,
+  ProblemDifficulty,
+  RecipientState,
+  ResourceStatus,
+  SubmissionType,
+} from "@dhruva/shared";
 import { randomUUID } from "node:crypto";
 import mongoose, { Schema } from "mongoose";
 
@@ -27,6 +35,9 @@ export type WorkRecord = {
   priority: Priority;
   submissionType: SubmissionType;
   language: string | null;
+  problemDifficulty: ProblemDifficulty | null;
+  constraints: string;
+  starterCode: string;
   testCases: WorkTestCase[];
   rubric: RubricItem[];
   status: ResourceStatus;
@@ -295,6 +306,9 @@ const workSchema = new Schema(
     priority: { type: String, required: true, enum: ["LOW", "NORMAL", "HIGH"] },
     submissionType: { type: String, required: true, enum: ["TEXT", "FILE", "REPOSITORY", "EDITOR_LINK", "NONE"] },
     language: { type: String, default: null },
+    problemDifficulty: { type: String, default: null },
+    constraints: { type: String, default: "" },
+    starterCode: { type: String, default: "" },
     testCases: { type: [testCaseSchema], default: [] },
     rubric: { type: [rubricSchema], default: [] },
     status: { type: String, required: true, enum: ["DRAFT", "PUBLISHED", "ARCHIVED"] },
@@ -339,6 +353,9 @@ type WorkDoc = {
   priority: Priority;
   submissionType: SubmissionType;
   language?: string | null;
+  problemDifficulty?: ProblemDifficulty | null;
+  constraints?: string;
+  starterCode?: string;
   testCases?: WorkTestCase[];
   rubric?: RubricItem[];
   status: ResourceStatus;
@@ -359,7 +376,10 @@ type RecipientDoc = {
   score?: number | null;
 };
 
-const WorkModel = (mongoose.models.Assignment ?? mongoose.model("Assignment", workSchema)) as mongoose.Model<WorkDoc>;
+if (mongoose.models.Assignment) {
+  mongoose.deleteModel("Assignment");
+}
+const WorkModel = mongoose.model("Assignment", workSchema) as unknown as mongoose.Model<WorkDoc>;
 const RecipientModel = (mongoose.models.AssignmentRecipient ??
   mongoose.model("AssignmentRecipient", recipientSchema)) as mongoose.Model<RecipientDoc>;
 
@@ -377,6 +397,9 @@ function toWork(doc: WorkDoc): WorkRecord {
     priority: doc.priority,
     submissionType: doc.submissionType,
     language: doc.language ?? null,
+    problemDifficulty: doc.problemDifficulty ?? null,
+    constraints: doc.constraints ?? "",
+    starterCode: doc.starterCode ?? "",
     testCases: (doc.testCases ?? []).map((item) => ({ ...item })),
     rubric: (doc.rubric ?? []).map((item) => ({ ...item })),
     status: doc.status,
@@ -412,6 +435,9 @@ function writeFields(input: WorkWrite) {
     priority: input.priority,
     submissionType: input.submissionType,
     language: input.language,
+    problemDifficulty: input.problemDifficulty,
+    constraints: input.constraints,
+    starterCode: input.starterCode,
     testCases: input.testCases,
     rubric: input.rubric,
   };

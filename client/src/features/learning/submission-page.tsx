@@ -19,6 +19,7 @@ import {
   uploadSubmissionFile,
 } from "./api";
 import { useLiveRefresh } from "@/lib/live";
+import { PROBLEM_DIFFICULTY_LABEL, ProblemStatement, difficultyTone, languageLabel } from "./coding-problem";
 
 const STATE_LABELS: Record<RecipientView["state"], string> = {
   NOT_STARTED: "Not started",
@@ -97,7 +98,11 @@ export function SubmissionPage({ audience }: { audience: "student" | "mentor" | 
     setBusy(true);
     setError(null);
     try {
-      setRecipient(await startAssignment(recipientId));
+      const next = await startAssignment(recipientId);
+      setRecipient(next);
+      if (next.assignment.language) {
+        setText(next.assignment.starterCode);
+      }
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "The assignment could not be started.");
     } finally {
@@ -211,6 +216,7 @@ export function SubmissionPage({ audience }: { audience: "student" | "mentor" | 
   }
 
   const latest = revisions.at(-1) ?? null;
+  const coding = Boolean(recipient.assignment.language);
   const canSubmit =
     audience === "student" &&
     recipient.assignment.status !== "ARCHIVED" &&
@@ -228,7 +234,18 @@ export function SubmissionPage({ audience }: { audience: "student" | "mentor" | 
         <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-4xl">{recipient.assignment.title}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{recipient.assignment.description}</p>
+            {coding ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {recipient.assignment.problemDifficulty ? (
+                  <Badge className={difficultyTone(recipient.assignment.problemDifficulty)}>
+                    {PROBLEM_DIFFICULTY_LABEL[recipient.assignment.problemDifficulty]}
+                  </Badge>
+                ) : null}
+                <Badge className="font-mono">{languageLabel(recipient.assignment.language)}</Badge>
+              </div>
+            ) : (
+              <p className="mt-1 text-sm text-muted-foreground">{recipient.assignment.description}</p>
+            )}
           </div>
           <div className="flex gap-2">
             <Badge>{STATE_LABELS[recipient.state]}</Badge>
@@ -250,13 +267,75 @@ export function SubmissionPage({ audience }: { audience: "student" | "mentor" | 
 
       {recipient.assignment.status === "ARCHIVED" ? <p className="text-sm">This assignment is archived.</p> : null}
 
-      {canStart ? (
+      {canStart && !coding ? (
         <Button type="button" onClick={() => void onStart()} disabled={busy}>
           Start assignment
         </Button>
       ) : null}
 
-      {canSubmit ? (
+      {coding ? (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <article className="rounded-2xl border bg-card p-5 shadow-card">
+            <ProblemStatement
+              description={recipient.assignment.description}
+              constraints={recipient.assignment.constraints}
+              testCases={recipient.assignment.testCases}
+              hiddenTestCount={recipient.assignment.hiddenTestCount}
+              showHidden={audience !== "student"}
+            />
+          </article>
+          <div className="space-y-3 lg:sticky lg:top-20">
+            {canStart ? (
+              <div className="rounded-2xl border bg-card p-5">
+                <p className="text-sm text-muted-foreground">Read the statement and the examples, then open the editor.</p>
+                <Button className="mt-4" type="button" onClick={() => void onStart()} disabled={busy}>
+                  Start solving
+                </Button>
+              </div>
+            ) : null}
+            {canSubmit ? (
+              <form
+                className="overflow-hidden rounded-2xl border bg-card shadow-card"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void onSubmit();
+                }}
+              >
+                <div className="flex items-center justify-between bg-[hsl(var(--ink))] px-4 py-2 text-xs text-white/70">
+                  <span className="font-mono">{languageLabel(recipient.assignment.language)}</span>
+                  <span>stdin / stdout</span>
+                </div>
+                <label className="block">
+                  <span className="sr-only">Solution</span>
+                  <textarea
+                    className="min-h-[28rem] w-full bg-[hsl(var(--ink))] px-4 py-3 font-mono text-sm leading-6 text-white focus-visible:outline-none"
+                    spellCheck={false}
+                    value={text}
+                    onChange={(event) => setText(event.target.value)}
+                    required
+                  />
+                </label>
+                <div className="flex items-center justify-between gap-3 border-t px-4 py-3">
+                  <p className="text-xs text-muted-foreground">Your mentor reviews this against the samples and the hidden tests.</p>
+                  <Button type="submit" disabled={busy}>
+                    Submit
+                  </Button>
+                </div>
+              </form>
+            ) : null}
+            {!canSubmit && latest?.textAnswer ? (
+              <div className="overflow-hidden rounded-2xl border">
+                <div className="bg-[hsl(var(--ink))] px-4 py-2 font-mono text-xs text-white/70">{languageLabel(recipient.assignment.language)}</div>
+                <pre className="max-h-[28rem] overflow-auto whitespace-pre-wrap bg-[hsl(var(--ink))] px-4 py-3 font-mono text-sm leading-6 text-white">
+                  {latest.textAnswer}
+                </pre>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {canSubmit && !coding ? (
         <form
           className="space-y-3 rounded-lg border bg-card p-4"
           onSubmit={(event) => {
@@ -377,7 +456,13 @@ export function SubmissionPage({ audience }: { audience: "student" | "mentor" | 
               {revision.resourceVersion !== null ? (
                 <p className="mt-1 text-muted-foreground">Written against resource version {revision.resourceVersion}</p>
               ) : null}
-              {revision.textAnswer ? <p className="mt-2 whitespace-pre-wrap">{revision.textAnswer}</p> : null}
+              {revision.textAnswer ? (
+                coding ? (
+                  <pre className="mt-2 overflow-x-auto whitespace-pre-wrap rounded-lg bg-muted p-3 font-mono text-xs leading-5">{revision.textAnswer}</pre>
+                ) : (
+                  <p className="mt-2 whitespace-pre-wrap">{revision.textAnswer}</p>
+                )
+              ) : null}
               {revision.fileName ? <p className="mt-2">{revision.fileName}</p> : null}
               {revision.repositoryUrl ? (
                 <a className="mt-2 inline-block underline" href={revision.repositoryUrl} rel="noreferrer">
