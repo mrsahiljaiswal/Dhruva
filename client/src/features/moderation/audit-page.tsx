@@ -19,6 +19,7 @@ import { ApiError, auditHistory, listAudit } from "./api";
 const ACTIONS: Record<string, string> = {
   "user.created": "Account created",
   "user.deactivated": "Account deactivated",
+  "user.deleted": "Account deleted",
   "user.role_changed": "Role changed",
   "mentor.capabilities_changed": "Mentor permissions changed",
   "mentor.assigned": "Mentor assigned",

@@ -74,18 +74,21 @@ export function AdminDashboard() {
     reassignMentor,
     updatePerson,
     deactivatePerson,
+    deletePerson,
     reactivatePerson,
     reinvitePerson,
     previewImport,
     commitImport,
   } = useAuth();
   const [dialog, setDialog] = useState<DialogKind>(null);
-  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [issuedLinks, setIssuedLinks] = useState<Record<string, string>>({});
+  const [dialogLink, setDialogLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [cohorts, setCohorts] = useState<{ id: string; name: string }[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [importPreview, setImportPreview] = useState<Awaited<ReturnType<typeof previewImport>> | null>(null);
+  const [importLinks, setImportLinks] = useState<{ email: string; inviteUrl: string }[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
   useLiveRefresh(() => setRefreshKey((value) => value + 1));
   const [query, setQuery] = useState("");
@@ -129,14 +132,22 @@ export function AdminDashboard() {
     setDialog(kind);
   }
 
-  async function share(action: () => Promise<string | null>, fallback: string) {
-    setInviteUrl(null);
+  async function share(email: string, action: () => Promise<string | null>, fallback: string) {
     setError(null);
     try {
       const link = await action();
-      setInviteUrl(link);
-      if (link) toast.error("The email could not be sent. Share the invite link below.");
-      else toast.success(fallback);
+      if (link) {
+        setIssuedLinks((current) => ({ ...current, [email]: link }));
+        toast.success(`Email was not sent. The invite link for ${email} is on their row.`);
+      } else {
+        setIssuedLinks((current) => {
+          if (!(email in current)) return current;
+          const next = { ...current };
+          delete next[email];
+          return next;
+        });
+        toast.success(fallback);
+      }
       refresh();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "That action failed.");
@@ -176,26 +187,6 @@ export function AdminDashboard() {
         </div>
       </PageHero>
 
-      {inviteUrl ? (
-        <div className="animate-rise flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <Link2 className="h-4 w-4 shrink-0" aria-hidden />
-          <span className="min-w-0 flex-1">
-            The email could not be sent. Share this link so they can create a password:{" "}
-            <a className="break-all font-mono text-xs underline" href={inviteUrl}>
-              {inviteUrl}
-            </a>
-          </span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => void navigator.clipboard?.writeText(inviteUrl).then(() => toast.success("Invite link copied."))}
-          >
-            <Copy className="h-4 w-4" aria-hidden />
-            Copy link
-          </Button>
-        </div>
-      ) : null}
       {error ? (
         <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-2.5 text-sm" role="alert">
           {error}
@@ -274,6 +265,7 @@ export function AdminDashboard() {
                     <Badge className={STATUS_STYLE[person.status] ?? ""}>{STATUS_LABEL[person.status] ?? person.status}</Badge>
                   </div>
                   <p className="truncate text-sm text-muted-foreground">{person.email}</p>
+                  {issuedLinks[person.email] ? <InviteLink url={issuedLinks[person.email]} /> : null}
                 </div>
                 {person.role === "MENTOR" ? (
                   <div className="flex flex-wrap gap-1.5" aria-label={`Permissions for ${person.name}`}>
@@ -312,7 +304,7 @@ export function AdminDashboard() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => void share(() => reinvitePerson(person.id), `A new invite was sent to ${person.email}.`)}
+                      onClick={() => void share(person.email, () => reinvitePerson(person.id), `A new invite was sent to ${person.email}.`)}
                     >
                       Resend invite
                     </Button>
@@ -322,12 +314,12 @@ export function AdminDashboard() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => void share(() => reactivatePerson(person.id), `Invite email sent to ${person.email}.`)}
+                      onClick={() => void share(person.email, () => reactivatePerson(person.id), `Invite email sent to ${person.email}.`)}
                     >
                       Reactivate
                     </Button>
                   ) : null}
-                  {person.status !== "DEACTIVATED" && person.id !== user?.id ? (
+                  {person.id !== user?.id && (person.status !== "DEACTIVATED" || person.role === "MENTOR" || person.role === "STUDENT") ? (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button type="button" size="icon" variant="ghost" aria-label={`Actions for ${person.name}`}>
@@ -335,24 +327,56 @@ export function AdminDashboard() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          className="text-rose-700 focus:bg-rose-50 focus:text-rose-700"
-                          onSelect={() => {
-                            if (!window.confirm(`Deactivate ${person.name}? They will be signed out.`)) {
-                              return;
-                            }
-                            void deactivatePerson(person.id)
-                              .then(() => {
-                                toast.success(`${person.name} was deactivated.`);
-                                refresh();
-                              })
-                              .catch((caught: unknown) => {
-                                setError(caught instanceof Error ? caught.message : "Could not deactivate that account.");
-                              });
-                          }}
-                        >
-                          Deactivate
-                        </DropdownMenuItem>
+                        {person.status !== "DEACTIVATED" ? (
+                          <DropdownMenuItem
+                            className="text-rose-700 focus:bg-rose-50 focus:text-rose-700"
+                            onSelect={() => {
+                              if (!window.confirm(`Deactivate ${person.name}? They will be signed out and can be invited again later.`)) {
+                                return;
+                              }
+                              void deactivatePerson(person.id)
+                                .then(() => {
+                                  toast.success(`${person.name} was deactivated.`);
+                                  refresh();
+                                })
+                                .catch((caught: unknown) => {
+                                  setError(caught instanceof Error ? caught.message : "Could not deactivate that account.");
+                                });
+                            }}
+                          >
+                            Deactivate
+                          </DropdownMenuItem>
+                        ) : null}
+                        {person.role === "MENTOR" || person.role === "STUDENT" ? (
+                          <DropdownMenuItem
+                            className="text-rose-700 focus:bg-rose-50 focus:text-rose-700"
+                            onSelect={() => {
+                              if (
+                                !window.confirm(
+                                  `Delete ${person.name} permanently? This removes them from the database. Mentor links are ended. This cannot be undone.`,
+                                )
+                              ) {
+                                return;
+                              }
+                              void deletePerson(person.id)
+                                .then(() => {
+                                  toast.success(`${person.name} was deleted.`);
+                                  setIssuedLinks((current) => {
+                                    if (!(person.email in current)) return current;
+                                    const next = { ...current };
+                                    delete next[person.email];
+                                    return next;
+                                  });
+                                  refresh();
+                                })
+                                .catch((caught: unknown) => {
+                                  setError(caught instanceof Error ? caught.message : "Could not delete that account.");
+                                });
+                            }}
+                          >
+                            Delete
+                          </DropdownMenuItem>
+                        ) : null}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   ) : null}
@@ -407,18 +431,40 @@ export function AdminDashboard() {
         </div>
       </section>
 
-      <Dialog open={dialog === "invite"} onOpenChange={(value) => setDialog(value ? "invite" : null)}>
+      <Dialog
+        open={dialog === "invite"}
+        onOpenChange={(value) => {
+          if (!value) setDialogLink(null);
+          setDialog(value ? "invite" : null);
+        }}
+      >
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <p className="font-mono text-xs text-primary">useradd --send-invite</p>
             <DialogTitle>Invite a user</DialogTitle>
-            <p className="text-sm text-muted-foreground">They receive an email and choose their own password.</p>
+            <p className="text-sm text-muted-foreground">
+              They receive an email and choose their own password. If the email cannot be sent, the invite link stays in this dialog.
+            </p>
           </DialogHeader>
+          {dialogLink ? (
+            <div className="space-y-3">
+              <InviteLink url={dialogLink} />
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setDialog(null);
+                  }}
+                >
+                  Done
+                </Button>
+              </div>
+            </div>
+          ) : (
           <form
             className="grid gap-3"
             onSubmit={form.handleSubmit(async (values) => {
               setDialogError(null);
-              setInviteUrl(null);
               try {
                 const link = await invite({
                   name: values.name,
@@ -427,12 +473,15 @@ export function AdminDashboard() {
                   branch: values.role === "STUDENT" ? values.branch : undefined,
                   cohortId: values.role === "STUDENT" ? values.cohortId : undefined,
                 });
-                setInviteUrl(link);
-                if (link) toast.error(`The email could not be sent. Share the invite link with ${values.email}.`);
-                else toast.success(`Invite email sent to ${values.email}.`);
                 form.reset({ name: "", email: "", role: "MENTOR", branch: undefined, cohortId: undefined });
-                setDialog(null);
                 refresh();
+                if (link) {
+                  setIssuedLinks((current) => ({ ...current, [values.email]: link }));
+                  setDialogLink(link);
+                  return;
+                }
+                toast.success(`Invite email sent to ${values.email}.`);
+                setDialog(null);
               } catch (caught) {
                 setDialogError(caught instanceof Error ? caught.message : "Invite failed.");
               }
@@ -494,6 +543,7 @@ export function AdminDashboard() {
               </Button>
             </div>
           </form>
+          )}
         </DialogContent>
       </Dialog>
 
@@ -590,7 +640,13 @@ export function AdminDashboard() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={dialog === "import"} onOpenChange={(value) => setDialog(value ? "import" : null)}>
+      <Dialog
+        open={dialog === "import"}
+        onOpenChange={(value) => {
+          if (!value) setImportLinks([]);
+          setDialog(value ? "import" : null);
+        }}
+      >
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <p className="font-mono text-xs text-primary">cat people.csv | dhruva import</p>
@@ -651,10 +707,20 @@ export function AdminDashboard() {
                   onClick={() => {
                     void commitImport(importPreview.previewId)
                       .then((result) => {
+                        const links = result.invites.filter((item) => item.inviteUrl);
                         toast.success(`Created ${result.created} account${result.created === 1 ? "" : "s"}.`);
                         setImportPreview(null);
-                        setDialog(null);
                         refresh();
+                        if (links.length > 0) {
+                          setImportLinks(links);
+                          setIssuedLinks((current) => {
+                            const next = { ...current };
+                            for (const item of links) next[item.email] = item.inviteUrl;
+                            return next;
+                          });
+                          return;
+                        }
+                        setDialog(null);
                       })
                       .catch((caught: unknown) => {
                         setDialogError(caught instanceof Error ? caught.message : "Import failed.");
@@ -662,6 +728,22 @@ export function AdminDashboard() {
                   }}
                 >
                   Create valid accounts
+                </Button>
+              </div>
+            </div>
+          ) : null}
+          {importLinks.length > 0 ? (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">Email was not sent. Share each invite link so they can create a password.</p>
+              {importLinks.map((item) => (
+                <div key={item.email} className="space-y-2">
+                  <p className="text-sm font-medium">{item.email}</p>
+                  <InviteLink url={item.inviteUrl} />
+                </div>
+              ))}
+              <div className="flex justify-end">
+                <Button type="button" onClick={() => setDialog(null)}>
+                  Done
                 </Button>
               </div>
             </div>
@@ -674,6 +756,29 @@ export function AdminDashboard() {
         </DialogContent>
       </Dialog>
     </section>
+  );
+}
+
+function InviteLink({ url }: { url: string }) {
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+      <Link2 className="h-4 w-4 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1">
+        Email was not sent. Share this link:{" "}
+        <a className="break-all font-mono text-xs underline" href={url}>
+          {url}
+        </a>
+      </span>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={() => void navigator.clipboard?.writeText(url).then(() => toast.success("Invite link copied."))}
+      >
+        <Copy className="h-4 w-4" aria-hidden />
+        Copy link
+      </Button>
+    </div>
   );
 }
 

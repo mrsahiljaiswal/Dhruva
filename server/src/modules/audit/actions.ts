@@ -1,6 +1,7 @@
 export const AUDIT_ACTIONS = [
   "user.created",
   "user.deactivated",
+  "user.deleted",
   "user.role_changed",
   "mentor.capabilities_changed",
   "mentor.assigned",

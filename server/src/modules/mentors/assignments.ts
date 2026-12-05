@@ -28,6 +28,7 @@ export interface AssignmentRepository {
   listByStudent(studentId: string): Promise<AssignmentRecord[]>;
   create(input: Omit<AssignmentRecord, "id">): Promise<AssignmentRecord>;
   reassign(currentId: string | null, next: Omit<AssignmentRecord, "id">): Promise<AssignmentRecord>;
+  release(userId: string): Promise<void>;
 }
 
 export function createMemoryAssignmentRepository(): AssignmentRepository {
@@ -67,6 +68,16 @@ export function createMemoryAssignmentRepository(): AssignmentRepository {
       const record = { ...next, id: randomUUID() };
       rows.push(record);
       return record;
+    },
+    async release(userId) {
+      const now = new Date();
+      for (const row of rows) {
+        if (row.status === "ACTIVE" && (row.mentorId === userId || row.studentId === userId)) {
+          row.status = "ENDED";
+          row.endDate = now;
+          row.endReason = "WITHDRAWN";
+        }
+      }
     },
   };
 }
@@ -184,6 +195,15 @@ export function createMongoAssignmentRepository(): AssignmentRepository {
       } finally {
         await session.endSession();
       }
+    },
+    async release(userId) {
+      if (!mongoose.isValidObjectId(userId)) {
+        return;
+      }
+      await AssignmentModel.updateMany(
+        { status: "ACTIVE", $or: [{ mentorId: userId }, { studentId: userId }] },
+        { status: "ENDED", endDate: new Date(), endReason: "WITHDRAWN" },
+      );
     },
   };
 }

@@ -10,6 +10,7 @@ import { asyncRoute, revokeUserSessions } from "../auth/session.js";
 import { DuplicateCohortError, type CohortRepository } from "../cohorts/repository.js";
 import { assignStudents, reassignStudents, type AssignmentRepository } from "../mentors/assignments.js";
 import { deactivateAccount } from "../users/deactivate.js";
+import { deleteAccount } from "../users/delete.js";
 import { createImportStore, parseImportCsv } from "../users/import.js";
 import type { UserRepository } from "../users/repository.js";
 
@@ -240,6 +241,25 @@ export function createManagementRouter(options: {
     }),
   );
 
+  router.delete(
+    "/users/:id",
+    guard,
+    authorize("users.delete"),
+    asyncRoute(async (req, res) => {
+      await deleteAccount({
+        users: options.users,
+        assignments: options.assignments,
+        auth: options.service,
+        bus: options.bus,
+        actorId: req.user!.id,
+        userId: req.params.id,
+        requestId: req.id,
+        revokeSessions: (userId) => revokeUserSessions(req, userId),
+      });
+      res.json({ data: { id: req.params.id, deleted: true } });
+    }),
+  );
+
   router.post(
     "/users/:id/reactivate",
     guard,
@@ -361,13 +381,14 @@ export function createManagementRouter(options: {
         return;
       }
       const skipped: { line: number; email: string; reason: string }[] = [];
+      const invites: { email: string; inviteUrl: string }[] = [];
       let created = 0;
       for (const row of preview.rows) {
         if (row.errors.length > 0 || !row.role) {
           skipped.push({ line: row.line, email: row.email, reason: row.errors.join(" ") || "Invalid row." });
           continue;
         }
-        await options.service.invite({
+        const invited = await options.service.invite({
           name: row.name,
           email: row.email,
           role: row.role,
@@ -375,9 +396,12 @@ export function createManagementRouter(options: {
           cohortId: row.role === "STUDENT" ? row.cohortId : null,
           actorId: req.user!.id,
         });
+        if (invited.inviteUrl) {
+          invites.push({ email: row.email, inviteUrl: invited.inviteUrl });
+        }
         created += 1;
       }
-      preview.committed = { created, skipped };
+      preview.committed = { created, skipped, invites };
       res.json({ data: preview.committed });
     }),
   );

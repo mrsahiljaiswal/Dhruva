@@ -46,10 +46,11 @@ type AuthContextValue = {
     patch: Partial<Pick<Person, "name" | "branch" | "cohortId" | "capabilities">>,
   ) => Promise<void>;
   deactivatePerson: (id: string) => Promise<void>;
+  deletePerson: (id: string) => Promise<void>;
   reactivatePerson: (id: string) => Promise<string | null>;
   reinvitePerson: (id: string) => Promise<string | null>;
   previewImport: (csv: string) => Promise<ImportPreview>;
-  commitImport: (previewId: string) => Promise<{ created: number }>;
+  commitImport: (previewId: string) => Promise<{ created: number; invites: { email: string; inviteUrl: string }[] }>;
   listMentorStudents: (mentorId: string) => Promise<{ id: string; name: string; email: string; branch: string | null }[]>;
   acceptInvite: (token: string, password: string) => Promise<void>;
   forgotPassword: (email: string) => Promise<void>;
@@ -212,6 +213,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async deactivatePerson(id) {
         await request(`/users/${id}/deactivate`, { method: "POST" });
       },
+      async deletePerson(id) {
+        await request(`/users/${id}`, { method: "DELETE" });
+      },
       async reactivatePerson(id) {
         const response = await request(`/users/${id}/reactivate`, { method: "POST" });
         return readInviteUrl(await response.json());
@@ -226,7 +230,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async commitImport(previewId) {
         const response = await request(`/users/import/${previewId}/commit`, { method: "POST" });
-        return ((await response.json()) as { data: { created: number } }).data;
+        const data = ((await response.json()) as { data: { created: number; invites?: { email: string; inviteUrl: string }[] } }).data;
+        return { created: data.created, invites: data.invites ?? [] };
       },
       async listMentorStudents(mentorId) {
         const response = await request(`/mentors/${mentorId}/students`);

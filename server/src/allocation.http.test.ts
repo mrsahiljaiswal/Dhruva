@@ -211,4 +211,65 @@ describe("mentor allocation", () => {
     });
     expect(denied.status).toBe(403);
   });
+
+  it("deletes a mentor or student and refuses an administrator", async () => {
+    const users = createMemoryUserRepository();
+    const cohorts = createMemoryCohortRepository();
+    const assignments = createMemoryAssignmentRepository();
+    const bus = new EventBus(logger);
+    const service = new AuthService({
+      users,
+      tokens: createMemoryTokenRepository(),
+      mailer: { async send() {} },
+      bus,
+      logger,
+      appBaseUrl: "http://localhost:5173",
+      passwordRounds: 4,
+    });
+    const app = createApp({
+      clientOrigin: "http://localhost:5173",
+      isDbReady: () => true,
+      logger,
+      eventBus: bus,
+      auth: {
+        service,
+        users,
+        sessionSecret: "test-session-secret",
+        secureCookies: false,
+        directory: { cohorts, assignments },
+      },
+    });
+    const mentor = await person(users, { name: "Grace", email: "grace@example.com", role: "MENTOR" });
+    const student = await person(users, { name: "Ada", email: "ada@example.com", role: "STUDENT", branch: "CSE" });
+    const admin = await person(users, { name: "Admin", email: "admin@example.com", role: "ADMIN" });
+    await assignments.create({
+      mentorId: mentor.id,
+      studentId: student.id,
+      assignedBy: admin.id,
+      status: "ACTIVE",
+      startDate: new Date(),
+      endDate: null,
+      endReason: null,
+    });
+
+    const adminAgent = request.agent(app);
+    const token = (await adminAgent.get("/api/v1/auth/csrf")).body.data.csrfToken as string;
+    await adminAgent.post("/api/v1/auth/login").set("x-csrf-token", token).send({
+      email: "admin@example.com",
+      password: "Correct1",
+    });
+
+    const removedStudent = await adminAgent.delete(`/api/v1/users/${student.id}`).set("x-csrf-token", token);
+    expect(removedStudent.status).toBe(200);
+    expect(await users.findById(student.id)).toBeNull();
+    expect(await assignments.findActiveByStudent(student.id)).toBeNull();
+
+    const removedMentor = await adminAgent.delete(`/api/v1/users/${mentor.id}`).set("x-csrf-token", token);
+    expect(removedMentor.status).toBe(200);
+    expect(await users.findByEmail("grace@example.com")).toBeNull();
+
+    const blocked = await adminAgent.delete(`/api/v1/users/${admin.id}`).set("x-csrf-token", token);
+    expect(blocked.status).toBe(400);
+    expect(await users.findById(admin.id)).toBeTruthy();
+  });
 });

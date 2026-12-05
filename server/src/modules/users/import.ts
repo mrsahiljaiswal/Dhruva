@@ -18,7 +18,11 @@ export type ImportRow = {
 export type ImportPreview = {
   id: string;
   rows: ImportRow[];
-  committed: { created: number; skipped: { line: number; email: string; reason: string }[] } | null;
+  committed: {
+    created: number;
+    skipped: { line: number; email: string; reason: string }[];
+    invites: { email: string; inviteUrl: string }[];
+  } | null;
 };
 
 export function createImportStore() {

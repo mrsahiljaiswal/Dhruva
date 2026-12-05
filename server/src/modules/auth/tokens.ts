@@ -18,6 +18,7 @@ export interface TokenRepository {
   findValid(tokenHash: string, purpose: TokenPurpose, now: Date): Promise<TokenRecord | null>;
   markUsed(id: string, usedAt: Date): Promise<void>;
   invalidateActive(userId: string, purpose: TokenPurpose, usedAt: Date): Promise<void>;
+  deleteForUser(userId: string): Promise<void>;
 }
 
 export function hashToken(raw: string): string {
@@ -57,6 +58,13 @@ export function createMemoryTokenRepository(): TokenRepository {
       for (const token of tokens) {
         if (token.userId === userId && token.purpose === purpose && token.usedAt === null) {
           token.usedAt = usedAt;
+        }
+      }
+    },
+    async deleteForUser(userId) {
+      for (let index = tokens.length - 1; index >= 0; index -= 1) {
+        if (tokens[index]?.userId === userId) {
+          tokens.splice(index, 1);
         }
       }
     },
@@ -120,6 +128,12 @@ export function createMongoTokenRepository(): TokenRepository {
     },
     async invalidateActive(userId, purpose, usedAt) {
       await TokenModel.updateMany({ userId, purpose, usedAt: null }, { usedAt });
+    },
+    async deleteForUser(userId) {
+      if (!mongoose.isValidObjectId(userId)) {
+        return;
+      }
+      await TokenModel.deleteMany({ userId });
     },
   };
 }

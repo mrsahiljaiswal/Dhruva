@@ -31,6 +31,7 @@ export interface UserRepository {
   list(filter?: { role?: Role; status?: UserStatus }): Promise<UserRecord[]>;
   create(input: NewUser): Promise<UserRecord>;
   update(id: string, patch: Partial<Omit<UserRecord, "id" | "email">>): Promise<UserRecord | null>;
+  delete(id: string): Promise<boolean>;
 }
 
 const emptyCapabilities = (): Capabilities => ({
@@ -72,6 +73,9 @@ export function createMemoryUserRepository(): UserRepository {
       const next = { ...current, ...patch };
       byId.set(id, next);
       return next;
+    },
+    async delete(id) {
+      return byId.delete(id);
     },
   };
 }
@@ -186,6 +190,13 @@ export function createMongoUserRepository(): UserRepository {
       }
       const doc = await UserModel.findByIdAndUpdate(id, patch, { new: true }).select("+passwordHash").lean();
       return doc ? toRecord(doc) : null;
+    },
+    async delete(id) {
+      if (!mongoose.isValidObjectId(id)) {
+        return false;
+      }
+      const doc = await UserModel.findByIdAndDelete(id);
+      return doc !== null;
     },
   };
 }

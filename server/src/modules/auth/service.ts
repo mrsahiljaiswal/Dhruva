@@ -139,6 +139,10 @@ export class AuthService {
     return { user, inviteUrl: !delivered || this.options.exposeInviteLinks ? url : null };
   }
 
+  async discardTokens(userId: string): Promise<void> {
+    await this.options.tokens.deleteForUser(userId);
+  }
+
   async reinvite(userId: string): Promise<{ user: UserRecord; inviteUrl: string | null }> {
     const user = await this.options.users.findById(userId);
     if (!user) {

@@ -15,6 +15,7 @@ export type Action =
   | "users.list"
   | "users.update"
   | "users.deactivate"
+  | "users.delete"
   | "users.reinvite"
   | "cohorts.view"
   | "cohorts.create"
@@ -50,6 +51,7 @@ export function can(user: AuthUser, action: Action, subject?: Subject): boolean 
     action === "users.list" ||
     action === "users.update" ||
     action === "users.deactivate" ||
+    action === "users.delete" ||
     action === "users.reinvite" ||
     action === "cohorts.create" ||
     action === "mentor.assign"
