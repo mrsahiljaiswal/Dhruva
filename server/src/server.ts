@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, type Server } from "node:http";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config as loadDotenv } from "dotenv";
@@ -61,6 +61,37 @@ function loadEnvFile(): void {
 }
 
 const SHUTDOWN_MS = 20_000;
+const MONGO_OPTIONS = { family: 4 as const, serverSelectionTimeoutMS: 8_000, connectTimeoutMS: 8_000 };
+
+function listen(server: Server, port: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const onError = (error: Error) => {
+      server.off("error", onError);
+      reject(error);
+    };
+    server.once("error", onError);
+    server.listen(port, "0.0.0.0", () => {
+      server.off("error", onError);
+      resolve();
+    });
+  });
+}
+
+async function connectDatabase(uri: string, logger: ReturnType<typeof createLogger>): Promise<void> {
+  let attempt = 0;
+  for (;;) {
+    try {
+      await mongoose.connect(uri, MONGO_OPTIONS);
+      logger.info("database connected");
+      return;
+    } catch (error) {
+      attempt += 1;
+      const waitMs = Math.min(15_000, 1_000 * attempt);
+      logger.error({ err: error, attempt }, "database connection failed, retrying");
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+  }
+}
 
 async function main(): Promise<void> {
   loadEnvFile();
@@ -69,7 +100,6 @@ async function main(): Promise<void> {
   initSentry(env.SENTRY_DSN);
 
   mongoose.set("strictQuery", true);
-  await mongoose.connect(env.MONGODB_URI);
 
   const bus = new EventBus(logger);
   const auditLog = createMongoAuditLogRepository();
@@ -111,7 +141,6 @@ async function main(): Promise<void> {
     appBaseUrl: env.APP_BASE_URL,
     exposeInviteLinks: !env.EMAIL_API_KEY && !env.EMAIL_SMTP_PASS,
   });
-  await ensureBootstrapAdmin(authService, users, env.BOOTSTRAP_ADMIN_EMAIL, env.BOOTSTRAP_ADMIN_NAME);
 
   const mentorAssignments = createMongoAssignmentRepository();
   const learningPaths = createMongoLearningPathRepository();
@@ -148,12 +177,6 @@ async function main(): Promise<void> {
   agenda.on("error", (error: unknown) => {
     logger.error({ err: error }, "job scheduler error");
   });
-  await agenda.start();
-  await ensureReconcileSchedule(agenda);
-  await ensureExpireSchedule(agenda);
-  await ensureDeadlineSchedule(agenda);
-  await ensureRebuildSchedule(agenda);
-  await ensureAnnouncementSchedule(agenda);
 
   const clientDist = resolve(dirname(fileURLToPath(import.meta.url)), "../../client/dist");
   const app = createApp({
@@ -169,7 +192,7 @@ async function main(): Promise<void> {
       users,
       sessionSecret: env.SESSION_SECRET,
       secureCookies: env.NODE_ENV === "production",
-      sessionStore: MongoStore.create({ mongoUrl: env.MONGODB_URI }),
+      sessionStore: MongoStore.create({ mongoUrl: env.MONGODB_URI, mongoOptions: MONGO_OPTIONS }),
       directory: {
         cohorts,
         assignments: mentorAssignments,
@@ -216,11 +239,11 @@ async function main(): Promise<void> {
     messaging: app.locals.messaging as MessagingService,
     bridge: delivery,
   });
-  server.listen(env.PORT, () => {
-    logger.info({ port: env.PORT }, "API listening");
-  });
+  await listen(server, env.PORT);
+  logger.info({ port: env.PORT }, "API listening");
 
   let shuttingDown = false;
+  let jobsStarted = false;
   const shutdown = async (signal: string) => {
     if (shuttingDown) {
       return;
@@ -232,7 +255,9 @@ async function main(): Promise<void> {
       realtime.close(),
       new Promise((resolveClose) => setTimeout(resolveClose, SHUTDOWN_MS)),
     ]);
-    await agenda.stop();
+    if (jobsStarted) {
+      await agenda.stop();
+    }
     await mongoose.disconnect();
     process.exit(0);
   };
@@ -243,6 +268,16 @@ async function main(): Promise<void> {
   process.on("SIGINT", () => {
     void shutdown("SIGINT");
   });
+
+  await connectDatabase(env.MONGODB_URI, logger);
+  await ensureBootstrapAdmin(authService, users, env.BOOTSTRAP_ADMIN_EMAIL, env.BOOTSTRAP_ADMIN_NAME);
+  await agenda.start();
+  jobsStarted = true;
+  await ensureReconcileSchedule(agenda);
+  await ensureExpireSchedule(agenda);
+  await ensureDeadlineSchedule(agenda);
+  await ensureRebuildSchedule(agenda);
+  await ensureAnnouncementSchedule(agenda);
 }
 
 main().catch((error: unknown) => {

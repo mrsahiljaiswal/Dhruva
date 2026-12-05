@@ -195,6 +195,7 @@ export function createApp(deps: AppDeps): Express {
   }
 
   app.use(express.json({ limit: "1mb" }));
+  app.use(API_PREFIX, healthRouter(deps.isDbReady));
   if (deps.clientDist) {
     const dist = deps.clientDist;
     app.use("/assets", express.static(join(dist, "assets"), { immutable: true, maxAge: "1y" }));
@@ -237,7 +238,6 @@ export function createApp(deps: AppDeps): Express {
       next();
     });
   }
-  app.use(API_PREFIX, healthRouter(deps.isDbReady));
   if (deps.auth) {
     app.use(
       API_PREFIX,

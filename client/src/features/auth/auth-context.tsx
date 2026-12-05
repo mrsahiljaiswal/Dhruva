@@ -117,38 +117,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController();
 
     async function load() {
-      try {
-        const csrfResponse = await fetch(`${API_PREFIX}/auth/csrf`, {
-          credentials: "include",
-          signal: controller.signal,
-        });
-        if (!csrfResponse.ok) {
-          throw new Error("csrf");
-        }
-        const csrf = csrfResponseSchema.parse(await csrfResponse.json());
-        csrfToken.current = csrf.data.csrfToken;
+      const started = Date.now();
+      while (!controller.signal.aborted) {
+        try {
+          const attempt = AbortSignal.timeout(8_000);
+          const signal = AbortSignal.any([controller.signal, attempt]);
+          const csrfResponse = await fetch(`${API_PREFIX}/auth/csrf`, {
+            credentials: "include",
+            signal,
+          });
+          if (!csrfResponse.ok) {
+            throw new Error("csrf");
+          }
+          const csrf = csrfResponseSchema.parse(await csrfResponse.json());
+          csrfToken.current = csrf.data.csrfToken;
 
-        const meResponse = await fetch(`${API_PREFIX}/auth/me`, {
-          credentials: "include",
-          signal: controller.signal,
-        });
-        if (meResponse.status === 401) {
-          setUser(null);
+          const meResponse = await fetch(`${API_PREFIX}/auth/me`, {
+            credentials: "include",
+            signal,
+          });
+          if (meResponse.status === 401) {
+            setUser(null);
+            setReady(true);
+            return;
+          }
+          if (!meResponse.ok) {
+            throw new Error("me");
+          }
+          const me = authUserResponseSchema.parse(await meResponse.json());
+          setUser(me.data);
           setReady(true);
           return;
+        } catch (error) {
+          if (controller.signal.aborted) {
+            return;
+          }
+          if (Date.now() - started > 75_000) {
+            setUnreachable(true);
+            setReady(true);
+            return;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 2_000));
+          if (error instanceof Error && error.name === "AbortError") {
+            continue;
+          }
         }
-        if (!meResponse.ok) {
-          throw new Error("me");
-        }
-        const me = authUserResponseSchema.parse(await meResponse.json());
-        setUser(me.data);
-        setReady(true);
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
-          return;
-        }
-        setUnreachable(true);
-        setReady(true);
       }
     }
 
