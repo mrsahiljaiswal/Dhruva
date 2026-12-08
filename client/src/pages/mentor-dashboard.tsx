@@ -62,8 +62,8 @@ export function MentorDashboard() {
   return (
     <section className="space-y-6">
       <PageHero
-        kicker={`$ git log --author="${firstName.toLowerCase()}" --since=today`}
-        title="Mentor dashboard"
+        kicker={greeting()}
+        title={firstName ? `${firstName}'s desk` : "Mentor dashboard"}
         description={`${greeting()}, ${firstName}. ${
           pending + doubts === 0
             ? "Nothing is waiting on you. A good moment to check in with a student."

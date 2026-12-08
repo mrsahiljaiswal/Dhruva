@@ -1,7 +1,7 @@
 import { KeyRound, LogOut, Menu } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, Outlet, useNavigate } from "react-router-dom";
-import { CircuitLines, DhruvaMark } from "@/components/art/code-art";
+import { DhruvaMark } from "@/components/art/code-art";
 import { SidebarNav } from "@/components/sidebar-nav";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -52,8 +52,8 @@ export function AppLayout() {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50">
         Skip to content
       </a>
-      <aside className="bg-grid-dark fixed inset-y-0 hidden w-72 flex-col overflow-hidden bg-[hsl(var(--ink))] text-white md:flex">
-        <CircuitLines className="pointer-events-none absolute -left-10 bottom-0 w-[420px] text-[hsl(var(--glow)/0.15)]" />
+      <aside className="fixed inset-y-0 hidden w-72 flex-col overflow-hidden bg-[hsl(var(--ink))] text-white md:flex">
+        <div className="pointer-events-none absolute -left-16 top-24 h-48 w-48 rounded-full bg-[hsl(var(--glow)/0.2)] blur-3xl" />
         <div className="relative px-5 py-6">
           <div className="flex items-center gap-3">
             <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/10 ring-1 ring-white/15">
@@ -61,19 +61,19 @@ export function AppLayout() {
             </span>
             <div>
               <p className="font-serif text-2xl leading-none">Dhruva</p>
-              <p className="mt-1 font-mono text-[11px] text-white/60">{`role: "${roleLabel(user?.role).toLowerCase()}"`}</p>
+              <p className="mt-1 text-xs text-white/60">{roleLabel(user?.role)}</p>
             </div>
           </div>
         </div>
         <div className="relative">
           <SidebarNav tone="dark" />
         </div>
-        <div className="relative mt-auto px-5 py-6 font-mono text-[11px] leading-relaxed text-white/55">
+        <div className="relative mt-auto px-5 py-6 text-xs leading-relaxed text-white/55">
           {user?.role === "STUDENT"
-            ? "// one commit a day, with your mentor beside you"
+            ? "One lesson a day, with your mentor beside you."
             : user?.role === "MENTOR"
-              ? "// review kindly. your feedback ships with them"
-              : "// invite, assign, and keep the build green"}
+              ? "Review kindly. Your feedback ships with them."
+              : "Invite people, assign work, and keep the cohort moving."}
         </div>
       </aside>
       <div className="md:pl-72">

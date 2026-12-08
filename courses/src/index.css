@@ -1,0 +1,150 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 214 28% 95%;
+  --foreground: 222 36% 11%;
+  --panel: 0 0% 100%;
+  --primary: 158 78% 28%;
+  --primary-foreground: 160 40% 98%;
+  --muted: 214 22% 92%;
+  --muted-foreground: 215 12% 38%;
+  --border: 214 16% 82%;
+  --ink: 222 40% 8%;
+  --grid: 215 16% 62%;
+  color-scheme: light;
+}
+
+.dark {
+  --background: 224 42% 4%;
+  --foreground: 210 28% 93%;
+  --panel: 222 30% 9%;
+  --primary: 156 72% 54%;
+  --primary-foreground: 160 55% 8%;
+  --muted: 222 22% 14%;
+  --muted-foreground: 215 14% 68%;
+  --border: 220 16% 20%;
+  --ink: 224 40% 4%;
+  --grid: 210 16% 36%;
+  color-scheme: dark;
+}
+
+body {
+  min-height: 100vh;
+  color: hsl(var(--foreground));
+  font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  background-color: hsl(var(--background));
+  background-image:
+    radial-gradient(680px 320px at 0% -8%, hsl(var(--primary) / 0.16), transparent 58%),
+    radial-gradient(520px 260px at 100% 0%, hsl(262 70% 58% / 0.1), transparent 52%),
+    linear-gradient(hsl(var(--grid) / 0.28) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--grid) / 0.28) 1px, transparent 1px);
+  background-size: auto, auto, 28px 28px, 28px 28px;
+  background-attachment: fixed;
+}
+
+::selection {
+  background: hsl(var(--primary) / 0.28);
+}
+
+.caret::after {
+  content: "";
+  display: inline-block;
+  width: 0.55ch;
+  height: 0.82em;
+  margin-left: 0.12em;
+  background: hsl(var(--primary));
+  vertical-align: -0.06em;
+  animation: caret-blink 1.05s steps(1) infinite;
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret::after {
+    animation: none;
+  }
+}
+
+@layer utilities {
+  .bg-panel {
+    background-color: hsl(var(--panel));
+  }
+  .bg-panel\/85 {
+    background-color: hsl(var(--panel) / 0.85);
+  }
+  .hover\:bg-panel\/70:hover {
+    background-color: hsl(var(--panel) / 0.7);
+  }
+  .focus\:bg-panel:focus {
+    background-color: hsl(var(--panel));
+  }
+}
+
+.lesson h2 {
+  margin-top: 1.6rem;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.lesson p,
+.lesson ul,
+.lesson ol,
+.lesson pre {
+  margin-top: 0.8rem;
+}
+
+.lesson p,
+.lesson li {
+  line-height: 1.7;
+}
+
+.lesson ul,
+.lesson ol {
+  padding-left: 1.25rem;
+}
+
+.lesson ul {
+  list-style: disc;
+}
+
+.lesson ol {
+  list-style: decimal;
+}
+
+.lesson li + li {
+  margin-top: 0.35rem;
+}
+
+.lesson code {
+  border-radius: 0.3rem;
+  background: hsl(var(--muted));
+  padding: 0.1rem 0.35rem;
+  font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  font-size: 0.92em;
+}
+
+.lesson pre {
+  overflow-x: auto;
+  border-radius: 0.6rem;
+  border: 1px solid hsl(var(--border));
+  background: #121826;
+  color: #e8eef8;
+  padding: 1rem 1.1rem;
+}
+
+.lesson pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.lesson strong {
+  font-weight: 650;
+}

@@ -135,10 +135,8 @@
   body {
     @apply bg-background font-sans text-foreground antialiased;
     background-image:
-      radial-gradient(900px 420px at 100% -10%, hsl(var(--wash) / 0.85), transparent 60%),
-      radial-gradient(700px 380px at -10% 10%, hsl(var(--wash-2) / 0.9), transparent 55%),
-      radial-gradient(hsl(var(--dots) / 0.13) 1px, transparent 1px);
-    background-size: auto, auto, 22px 22px;
+      radial-gradient(900px 420px at 100% -10%, hsl(var(--wash) / 0.55), transparent 60%),
+      radial-gradient(700px 380px at -10% 10%, hsl(var(--wash-2) / 0.45), transparent 55%);
     background-attachment: fixed;
   }
 

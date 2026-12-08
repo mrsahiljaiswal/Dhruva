@@ -3,6 +3,7 @@ dist/
 coverage/
 .env
 .env.local
+courses/supabase/.temp/
 *.log
 .DS_Store
 playwright-report/

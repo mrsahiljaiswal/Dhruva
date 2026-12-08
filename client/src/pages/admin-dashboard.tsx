@@ -157,7 +157,7 @@ export function AdminDashboard() {
   return (
     <section className="space-y-6">
       <PageHero
-        kicker="$ sudo dhruva status --all"
+        kicker="Overview"
         title="Admin dashboard"
         description="Invite people, group students into a cohort, and choose who mentors them."
         actions={
@@ -178,9 +178,9 @@ export function AdminDashboard() {
         }
       >
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded-full bg-white/10 px-3 py-1 font-mono">{cohorts.length} cohorts</span>
-          <span className="rounded-full bg-white/10 px-3 py-1 font-mono">{mentors.length} mentors</span>
-          <span className="rounded-full bg-white/10 px-3 py-1 font-mono">{students.length} students</span>
+          <span className="rounded-full bg-white/10 px-3 py-1">{cohorts.length} cohorts</span>
+          <span className="rounded-full bg-white/10 px-3 py-1">{mentors.length} mentors</span>
+          <span className="rounded-full bg-white/10 px-3 py-1">{students.length} students</span>
           <span className="ml-auto">
             <ApiStatus />
           </span>
